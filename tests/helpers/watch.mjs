@@ -109,7 +109,15 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
                 getDate() { return device.now.getDate(); } getHours() { return device.now.getHours(); } getMinutes() { return device.now.getMinutes(); }
             },
             Compass: class { stop() {} offChange() {} },
-            Vibrator: class { start({ mode }) { activeVibrators.add(this); vibrations.push({ mode, at: new Date(device.now) }); } stop() { activeVibrators.delete(this); } },
+            Vibrator: class {
+                getType() { return { CONTINUOUS: 2 }; }
+                start(options) {
+                    activeVibrators.add(this);
+                    const request = Array.isArray(options) ? { actions: structuredClone(options) } : { mode: options.mode };
+                    vibrations.push({ ...request, at: new Date(device.now) });
+                }
+                stop() { activeVibrators.delete(this); }
+            },
             VIBRATOR_SCENE_DURATION: 'duration', VIBRATOR_SCENE_DURATION_LONG: 'duration-long', VIBRATOR_SCENE_STRONG_REMINDER: 'strong', VIBRATOR_SCENE_NOTIFICATION: 'notification', VIBRATOR_SCENE_TIMER: 'timer', VIBRATOR_SCENE_SHORT_LIGHT: 'short',
             SystemSounds: class { getEnabled() { return false; } },
         },

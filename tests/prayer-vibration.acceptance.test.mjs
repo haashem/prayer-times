@@ -40,7 +40,7 @@ for (const shape of ['r', 's']) {
         await watch.pressBackKey();
         assert.equal(watch.activeVibrationCount, 0);
         await watch.advanceTo(at('2026-11-15', '12:00'));
-        assert.equal(watch.vibrations.at(-1).mode, 'duration-long');
+        assert.deepEqual(watch.vibrations.at(-1).actions, [{ type: 2, duration: 350 }]);
         await watch.elapse(10000);
         assert.equal(watch.activeVibrationCount, 0);
     });
@@ -81,7 +81,7 @@ for (const shape of ['r', 's']) {
         await watch.tap('Notification');
         assert.equal(watch.vibrations.at(-1).mode, 'notification');
         await watch.tap('Strong');
-        assert.equal(watch.vibrations.at(-1).mode, 'duration-long');
+        assert.deepEqual(watch.vibrations.at(-1).actions, [{ type: 2, duration: 350 }]);
         assert.equal(watch.activeVibrationCount, 1);
         await watch.selectWithCrown('Continuous');
         assert.equal(watch.vibrations.at(-1).mode, 'timer');
