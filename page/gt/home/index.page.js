@@ -1,5 +1,5 @@
 import { ensureAdhkarSchedule } from "../../../utils/adhkar";
-import { getPrayerTimeParts, formatPrayerTime, getTimeFormat } from "../../../utils/time-format";
+import { getPrayerTimeParts, getTimeFormat } from "../../../utils/time-format";
 import { getHighlightedPrayer } from "../../../utils/prayer-highlight";
 import { createWidget, deleteWidget, widget, prop, event, setStatusBarVisible } from "@zos/ui";
 import { setPageBrightTime } from "@zos/display";
@@ -21,6 +21,7 @@ import {
   getLocationKey,
   getPersistedLocationSelection,
   persistLocation,
+  readStoredLocation,
   saveLocationSettings,
 } from "../../../utils/location-storage";
 import {
@@ -58,7 +59,6 @@ Page(
   BasePage({
     state: {
       location: null,
-      prayerData: null,
       loadingWidget: null,
       uiWidgets: [],
       renderedUI: null,
@@ -67,15 +67,12 @@ Page(
       qiblaContainer: null,
       // Qibla compass module
       qibla: null,
+      qiblaVisible: false,
+      startupTimer: null,
       lastLocationSyncAt: 0,
       locationSyncToken: 0,
       prayerRequestToken: 0,
       homeActive: false,
-    },
-
-    onInit() {
-      ensureAdhkarSchedule();
-      logger.debug("prayer-times page onInit");
     },
 
     build() {
@@ -102,34 +99,34 @@ Page(
         h: DEVICE_HEIGHT,
       });
 
-      // Page 1: Qibla Compass
+      // Reserve the second swiper pane. Its widgets are created on first entry.
       this.state.qiblaContainer = createWidget(widget.GROUP, {
         x: 0,
         y: DEVICE_HEIGHT,
         w: DEVICE_WIDTH,
         h: DEVICE_HEIGHT,
       });
-      this.state.qibla = createQiblaCompass(this.state.qiblaContainer);
-
       createWidget(widget.PAGE_SCROLLBAR);
-
-      this.state.qibla.build(null);
-      this.state.qibla.stopCompass();
 
       // Restore the last location and today's compact cache immediately. The
       // phone sync below only needs to update the UI if its selected city changed.
-      applyPrayerCalculationSettings();
-      const initialSelection = getPersistedLocationSelection();
-      this.state.location = initialSelection ? initialSelection.location : null;
-      const storedTodayData = loadTodayPrayerData(this.state.location);
+      const calculation = getPrayerCalculationSettings();
+      applyPrayerCalculationSettings(calculation);
+      this.state.location = readStoredLocation();
+      const storedTodayData = loadTodayPrayerData(this.state.location, calculation);
       if (storedTodayData) {
         this.renderUI(storedTodayData);
-        this.state.qibla.build(this.state.location);
-        this.state.qibla.stopCompass();
       } else {
-        this.showLoading(t(this.getLocationLoadingKey(initialSelection)));
+        const selection = this.state.location && getPersistedLocationSelection();
+        this.showLoading(t(this.getLocationLoadingKey(selection)));
       }
-      this.initializeLocationSelection();
+
+      // Defer reminder recovery and phone sync until the first build returns.
+      this.state.startupTimer = setTimeout(() => {
+        this.state.startupTimer = null;
+        ensureAdhkarSchedule();
+        this.initializeLocationSelection();
+      }, 0);
     },
 
     configurePageScroll() {
@@ -141,13 +138,11 @@ Page(
           modeParams: {
             crown_enable: true,
             on_page: (pageIndex) => {
+              if (!this.state.homeActive) return;
               setPageBrightTime({ brightTime: pageIndex === 1 ? 60000 : 30000 });
-              if (!this.state.qibla) return;
-              if (pageIndex === 1) {
-                this.state.qibla.startCompass();
-              } else {
-                this.state.qibla.stopCompass();
-              }
+              this.state.qiblaVisible = pageIndex === 1;
+              if (this.state.qiblaVisible) this.updateQibla();
+              else if (this.state.qibla) this.state.qibla.stopCompass();
             },
           },
         },
@@ -156,8 +151,16 @@ Page(
 
     showPrayerPage() {
       setPageBrightTime({ brightTime: 30000 });
+      this.state.qiblaVisible = false;
       if (this.state.qibla) this.state.qibla.stopCompass();
       swipeToIndex({ index: 0, animation: SCROLL_ANIMATION_NONE });
+    },
+
+    updateQibla() {
+      if (!this.state.qiblaVisible) return;
+      if (!this.state.qibla) this.state.qibla = createQiblaCompass(this.state.qiblaContainer);
+      this.state.qibla.build(this.state.location);
+      this.state.qibla.startCompass();
     },
 
     initializeLocationSelection() {
@@ -174,6 +177,7 @@ Page(
           }
           persistLocation(null, "auto", "auto");
           this.state.location = null;
+          this.updateQibla();
           this.showLoading(t("detectingLocation"));
           this.detectLocation(syncToken);
         })
@@ -203,8 +207,7 @@ Page(
         this.fetchFromApi();
       }
 
-      this.state.qibla.build(location);
-      this.state.qibla.stopCompass();
+      this.updateQibla();
     },
 
     showLoading(message) {
@@ -319,10 +322,6 @@ Page(
 
     // ── Helpers ──
 
-    formatTime(timeStr) {
-      return formatPrayerTime(timeStr);
-    },
-
     getHighlightedPrayerIndex(todayData) {
       const time = new Time();
       const nowMinutes = time.getHours() * 60 + time.getMinutes();
@@ -344,17 +343,15 @@ Page(
       this.state.renderedUI = null;
     },
 
-    isPrayerDisplayUnchanged(todayData, cityName, language, activePrayerIndex) {
-      const previous = this.state.renderedUI;
-      return previous !== null && previous.data === todayData && previous.city === cityName &&
-        previous.timeFormat === getTimeFormat() && previous.language === language && previous.activePrayerIndex === activePrayerIndex;
-    },
-
     renderUI(todayData) {
       const cityName = this.state.location.city;
       const language = getAppLanguage();
+      const timeFormat = getTimeFormat();
       const activePrayerIndex = this.getHighlightedPrayerIndex(todayData);
-      if (this.isPrayerDisplayUnchanged(todayData, cityName, language, activePrayerIndex)) return;
+      const previous = this.state.renderedUI;
+      if (previous && previous.data === todayData && previous.city === cityName &&
+        previous.timeFormat === timeFormat && previous.language === language &&
+        previous.activePrayerIndex === activePrayerIndex) return;
 
       this.clearUI();
       const container = this.state.prayerContainer;
@@ -399,13 +396,13 @@ Page(
       cityText.addEventListener(event.SELECT, onCitySelect);
 
       // ── Prayer grid ──
-      this.renderPrayerGrid(todayData, activePrayerIndex);
-      this.state.renderedUI = { data: todayData, city: cityName, language, activePrayerIndex, timeFormat: getTimeFormat() };
+      this.renderPrayerGrid(todayData, activePrayerIndex, timeFormat, language);
+      this.state.renderedUI = { data: todayData, city: cityName, language, activePrayerIndex, timeFormat };
     },
 
-    renderPrayerGrid(todayData, activePrayerIndex) {
+    renderPrayerGrid(todayData, activePrayerIndex, timeFormat, language) {
       const container = this.state.prayerContainer;
-      const rtl = isRtl();
+      const rtl = isRtl(language);
 
       for (let i = 0; i < PRAYER_KEYS.length; i++) {
         const row = Math.floor(i / 2);
@@ -413,16 +410,17 @@ Page(
         const x = GRID_START_X + col * (GRID_CELL_W + GRID_COL_GAP);
         const y = GRID_START_Y + row * (GRID_CELL_H + GRID_ROW_GAP);
         const isActive = i === activePrayerIndex;
+        const key = PRAYER_KEYS[i];
+        const { time, period } = getPrayerTimeParts(todayData.timings[key], timeFormat, language);
         this.trackWidget(container.createWidget(widget.FILL_RECT, getPrayerCellBgStyle(x, y, isActive)));
         this.trackWidget(container.createWidget(widget.TEXT, {
           ...getPrayerLabelStyle(x, y, isActive),
-          text: getPrayerLabel(PRAYER_KEYS[i]),
+          text: getPrayerLabel(key, language),
         }));
         this.trackWidget(container.createWidget(widget.TEXT, {
-          ...getPrayerTimeStyle(x, y, isActive),
-          text: getPrayerTimeParts(todayData.timings[PRAYER_KEYS[i]]).time,
+          ...getPrayerTimeStyle(x, y, isActive, timeFormat === "12"),
+          text: time,
         }));
-        const period = getPrayerTimeParts(todayData.timings[PRAYER_KEYS[i]]).period;
         if (period) {
             this.trackWidget(container.createWidget(widget.TEXT, {
                 ...getPrayerPeriodStyle(x, y, isActive),
@@ -470,7 +468,7 @@ Page(
           this.showLoading(t("loadingPrayerTimes"));
         }
         this.showPrayerPage();
-        this.initializeLocationSelection();
+        if (this.state.startupTimer === null) this.initializeLocationSelection();
       }
     },
 
@@ -490,8 +488,8 @@ Page(
     },
 
     onResume() {
+      if (!this.state.prayerContainer || this.state.startupTimer !== null) return;
       ensureAdhkarSchedule();
-      if (!this.state.prayerContainer) return;
       this.state.homeActive = true;
 
       const calculationChanged = applyPrayerCalculationSettings();
@@ -509,16 +507,23 @@ Page(
       this.state.lastLocationSyncAt = 0;
       this.state.prayerRequestToken++;
       this.state.locationSyncToken++;
+      if (this.state.startupTimer !== null) {
+        clearTimeout(this.state.startupTimer);
+        this.state.startupTimer = null;
+      }
+      if (this.state.qibla) this.state.qibla.stopCompass();
     },
 
     onDestroy() {
-      this.state.homeActive = false;
-      this.state.prayerRequestToken++;
-      this.state.locationSyncToken++;
+      this.onPause();
       if (this.state.qibla) {
-        this.state.qibla.stopCompass();
         this.state.qibla.destroy();
+        this.state.qibla = null;
       }
+      this.state.qiblaVisible = false;
+      this.state.prayerContainer = null;
+      this.state.qiblaContainer = null;
+      this.clearLoading();
       this.clearUI();
       logger.debug("prayer-times page onDestroy");
     },

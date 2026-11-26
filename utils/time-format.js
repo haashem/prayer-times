@@ -21,19 +21,19 @@ export function setTimeFormat(value) {
     return format;
 }
 
-export function formatPrayerTime(value) {
+export function formatPrayerTime(value, format, language) {
     const match = /^(\d{1,2}):(\d{2})(?:\s*\(.*\))?$/.exec(String(value || "").trim());
     if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return "--:--";
     const hours = Number(match[1]);
     const minutes = match[2];
-    if (getTimeFormat() === "12") {
-        return localizeDigits(`${hours % 12 || 12}:${minutes} ${t(hours >= 12 ? "pm" : "am")}`);
+    if ((format || getTimeFormat()) === "12") {
+        return localizeDigits(`${hours % 12 || 12}:${minutes} ${t(hours >= 12 ? "pm" : "am", language)}`, language);
     }
-    return localizeDigits(`${hours < 10 ? "0" : ""}${hours}:${minutes}`);
+    return localizeDigits(`${hours < 10 ? "0" : ""}${hours}:${minutes}`, language);
 }
 
-export function getPrayerTimeParts(value) {
-    const formatted = formatPrayerTime(value);
+export function getPrayerTimeParts(value, format, language) {
+    const formatted = formatPrayerTime(value, format, language);
     const separator = formatted.lastIndexOf(" ");
     return separator < 0
         ? { time: formatted, period: "" }

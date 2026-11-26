@@ -13,19 +13,19 @@ function getDayKey(time) {
   return [time.getFullYear(), time.getMonth(), time.getDate()].join("-");
 }
 
-export function loadTodayPrayerData(location) {
+export function loadTodayPrayerData(location, appliedSettings) {
   if (!location) return null;
 
   const time = new Time();
   const dayKey = getDayKey(time);
   const locationKey = getLocationKey(location);
-  const settings = getAppliedPrayerCalculationSettings();
   const appCache = getAppCache();
 
   if (appCache && appCache.prayerDayKey === dayKey && appCache.prayerData) {
     return appCache.prayerData;
   }
 
+  const settings = appliedSettings || getAppliedPrayerCalculationSettings();
   try {
     const stored = localStorage.getItem(PRAYER_TODAY_CACHE_KEY);
     const snapshot = stored

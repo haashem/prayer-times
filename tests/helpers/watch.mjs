@@ -11,7 +11,7 @@ export const at = (day, time) => new Date(`${day}T${time}:00`);
 
 // Only Zepp/phone boundaries are faked. Pages, layouts, routing parameters,
 // app startup, persistence, content and both schedulers execute production code.
-export async function createWatch({ shape = 'r', language = 'english', now = at('2026-11-15', '08:00'), device, reusePageState = false } = {}) {
+export async function createWatch({ shape = 'r', language = 'english', now = at('2026-11-15', '08:00'), device, reusePageState = false, phoneRequest = () => new Promise(() => {}) } = {}) {
     device ||= { now, storage: new Map(), alarms: new Map(), nextAlarmId: 1 };
     if (!device.storage.has('appLanguage')) device.storage.set('appLanguage', language);
     const width = shape === 'r' ? 480 : 390;
@@ -24,6 +24,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
     const reminders = [];
     const vibrations = [];
     const activeVibrators = new Set();
+    const activeCompasses = new Set();
     const messages = [];
     let nextTimer = 1;
     let pageBuilds = 0;
@@ -108,7 +109,12 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
                 getFullYear() { return device.now.getFullYear(); } getMonth() { return device.now.getMonth() + 1; }
                 getDate() { return device.now.getDate(); } getHours() { return device.now.getHours(); } getMinutes() { return device.now.getMinutes(); }
             },
-            Compass: class { stop() {} offChange() {} },
+            Compass: class {
+                start() { activeCompasses.add(this); }
+                stop() { activeCompasses.delete(this); }
+                onChange() {}
+                offChange() {}
+            },
             Vibrator: class {
                 getType() { return { CONTINUOUS: 2 }; }
                 start(options) {
@@ -126,7 +132,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
         '@zeppos/zml/base-page': { BasePage: value => ({
             // Phone is unavailable unless a scenario provides cached data. An
             // unresolved bridge request must not prevent standalone reminders.
-            request: () => new Promise(() => {}), ...value,
+            request: phoneRequest, ...value,
         }) },
     };
     const context = vm.createContext({ console: quiet,
@@ -238,6 +244,8 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
     return {
         reminders, vibrations, messages,
         get activeVibrationCount() { return activeVibrators.size; },
+        get activeCompassCount() { return activeCompasses.size; },
+        swipeToPage(index) { mocks['@zos/page'].swipeToIndex({ index }); },
         async dismissPrayerAlert() {
             const button = current.widgets.find(w => w.type === 'BUTTON');
             assert.ok(button, 'Prayer alert has a dismiss button');

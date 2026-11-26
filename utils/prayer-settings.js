@@ -95,7 +95,7 @@ export function setPrayerMethod(method) {
 }
 
 // Preserve the settings of existing caches before a user edits their selection.
-export function getAppliedPrayerCalculationSettings() {
+export function getAppliedPrayerCalculationSettings(selected) {
     const stored = localStorage.getItem(APPLIED_SETTINGS_KEY);
     if (stored) {
         try {
@@ -103,15 +103,14 @@ export function getAppliedPrayerCalculationSettings() {
             if (value && normalizePrayerMethod(value.method) === value.method && isValidSchool(value.school)) return value;
         } catch (e) { /* Reinitialize legacy or invalid metadata. */ }
     }
-    const current = getPrayerCalculationSettings();
+    const current = selected || getPrayerCalculationSettings();
     localStorage.setItem(APPLIED_SETTINGS_KEY, JSON.stringify(current));
     return current;
 }
 
 // Called only when entering the home page, never by settings screens or widgets.
-export function applyPrayerCalculationSettings() {
-    const selected = getPrayerCalculationSettings();
-    const applied = getAppliedPrayerCalculationSettings();
+export function applyPrayerCalculationSettings(selected = getPrayerCalculationSettings()) {
+    const applied = getAppliedPrayerCalculationSettings(selected);
     if (selected.method === applied.method && selected.school === applied.school) return false;
     clearCachedPrayerTimes();
     localStorage.setItem(APPLIED_SETTINGS_KEY, JSON.stringify(selected));

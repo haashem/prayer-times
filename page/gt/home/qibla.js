@@ -2,7 +2,7 @@ import { deleteWidget, widget, prop } from "@zos/ui";
 import { Compass, Vibrator, VIBRATOR_SCENE_DURATION } from "@zos/sensor";
 import { log as Logger } from "@zos/utils";
 import { smoothHeading, isQiblaAligned } from "../../../utils/compass-motion";
-import { t } from "../../../utils/i18n";
+import { getAppLanguage, t } from "../../../utils/i18n";
 import {
     DEVICE_WIDTH,
     DEVICE_HEIGHT,
@@ -35,7 +35,8 @@ export function createQiblaCompass(container) {
     const state = {
         compass: null,
         vibrate: null,
-        qiblaBearing: 0,
+        qiblaBearing: null,
+        renderedLanguage: null,
         compassCallback: null,
         heading: null,
         headingTime: null,
@@ -325,20 +326,22 @@ export function createQiblaCompass(container) {
             const bearing = location
                 ? calculateQiblaBearing(location.latitude, location.longitude)
                 : null;
-            // Calibration text may need rebuilding after a language change.
-            if (state.ringWidget && !state.calibrateWidget && bearing === state.qiblaBearing) return;
+            const language = getAppLanguage();
+            if (bearing === state.qiblaBearing && language === state.renderedLanguage) return;
 
             clearUI();
+            state.qiblaBearing = bearing;
+            state.renderedLanguage = language;
             if (!location) {
+                stopCompass();
                 renderNoData();
                 return;
             }
 
-            state.qiblaBearing = bearing;
             renderCompass();
 
             try {
-                state.vibrate = new Vibrator();
+                if (!state.vibrate) state.vibrate = new Vibrator();
             } catch (e) {
                 logger.error("Vibrate init error: " + e.message);
             }

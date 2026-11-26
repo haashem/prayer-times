@@ -204,7 +204,7 @@ test('waking after a missed reminder does not catch up or consume the queued phr
 test('opening the app after an undelivered alarm recovers future reminders without catching up', async () => {
     let watch = await createWatch(); await enable(watch);
     watch.sleepUntil(at('2026-11-15', '16:00')); watch = await watch.restart();
-    await watch.openHome();
+    await watch.openHome(); await watch.runPendingTasks();
     assert.equal(watch.reminders.length, 0); expectNext(watch, '2026-11-15', '20:00');
     await watch.advanceTo(at('2026-11-15', '20:00')); expectReminder(watch.reminders[0], 0);
 });
@@ -213,7 +213,7 @@ test('failed alarm creation is recovered when the app is reopened', async () => 
     const watch = await createWatch(); await openAdhkar(watch);
     watch.failNextAlarmCreation(); await watch.tap('Reminders');
     assert.equal(watch.nextReminderAt, null);
-    await watch.openHome(); expectNext(watch, '2026-11-15', '09:00');
+    await watch.openHome(); await watch.runPendingTasks(); expectNext(watch, '2026-11-15', '09:00');
     await watch.advanceTo(at('2026-11-15', '09:00')); expectReminder(watch.reminders[0], 0);
 });
 

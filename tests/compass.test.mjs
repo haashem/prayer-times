@@ -23,7 +23,7 @@ async function runtime() {
             VIBRATOR_SCENE_DURATION: 1,
         },
         '@zos/utils': { log: { getLogger: () => ({ error() {} }) } },
-        '../../../utils/i18n': { t: key => key },
+        '../../../utils/i18n': { t: key => key, getAppLanguage: () => 'english' },
         'zosLoader:./index.page.[pf].layout.js': {
             DEVICE_WIDTH: 480, DEVICE_HEIGHT: 480, DOT_ORBIT_RADIUS: 195,
             ...Object.fromEntries(['COMPASS_RING_STYLE', 'ARROW_STYLE', 'TOP_MARKER_STYLE', 'KAABA_DOT_STYLE', 'CALIBRATE_STYLE', 'QIBLA_NO_DATA_STYLE'].map(key => [key, style])),
