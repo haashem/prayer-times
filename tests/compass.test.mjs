@@ -23,7 +23,7 @@ async function runtime() {
             VIBRATOR_SCENE_DURATION: 1,
         },
         '@zos/utils': { log: { getLogger: () => ({ error() {} }) } },
-        '../../../utils/i18n': { t: key => key, getAppLanguage: () => 'english' },
+        '../../../utils/display-i18n': { t: key => key, getAppLanguage: () => 'english' },
         'zosLoader:./index.page.[pf].layout.js': {
             DEVICE_WIDTH: 480, DEVICE_HEIGHT: 480, DOT_ORBIT_RADIUS: 195,
             ...Object.fromEntries(['COMPASS_RING_STYLE', 'ARROW_STYLE', 'TOP_MARKER_STYLE', 'KAABA_DOT_STYLE', 'CALIBRATE_STYLE', 'QIBLA_NO_DATA_STYLE'].map(key => [key, style])),
@@ -90,6 +90,7 @@ test('compass updates colors and haptics, recovers from calibration, and cleans 
     r.controller.startCompass();
     r.sample(0);
     assert.equal(r.vibrations, 3);
+    const deletedDuringUse = r.deleted.size;
     r.controller.destroy();
-    assert.equal(r.deleted.size, r.widgets.length);
+    assert.equal(r.deleted.size, deletedDuringUse);
 });

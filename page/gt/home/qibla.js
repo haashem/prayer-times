@@ -2,7 +2,7 @@ import { deleteWidget, widget, prop } from "@zos/ui";
 import { Compass, Vibrator, VIBRATOR_SCENE_DURATION } from "@zos/sensor";
 import { log as Logger } from "@zos/utils";
 import { smoothHeading, isQiblaAligned } from "../../../utils/compass-motion";
-import { getAppLanguage, t } from "../../../utils/i18n";
+import { getAppLanguage, t } from "../../../utils/display-i18n";
 import {
     DEVICE_WIDTH,
     DEVICE_HEIGHT,
@@ -351,13 +351,12 @@ export function createQiblaCompass(container) {
         startCompass,
         stopCompass,
 
-        /** Full cleanup: stop sensor, remove all widgets */
+        // The host page releases the widget tree. Only the devices need stopping here.
         destroy() {
             stopCompass();
             if (state.vibrate) {
                 state.vibrate.stop();
             }
-            clearUI();
         },
     };
 }

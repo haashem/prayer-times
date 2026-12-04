@@ -1,5 +1,5 @@
 import { localStorage } from "@zos/storage";
-import { localizeDigits, t } from "./i18n";
+import { localizeDigits, t } from "./display-i18n";
 
 export const TIME_FORMAT_KEY = "prayerTimeFormat";
 export const TIME_FORMAT_OPTIONS = [

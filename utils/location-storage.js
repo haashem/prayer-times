@@ -37,7 +37,12 @@ function normalizeLocationSettings(result) {
 
 export function saveLocationSettings(result) {
   const settings = normalizeLocationSettings(result);
-  localStorage.setItem(LOCATION_SETTINGS_KEY, JSON.stringify(settings));
+  const json = JSON.stringify(settings);
+  const cache = getAppCache();
+  if (!cache || cache.locationSettingsJson !== json) {
+    localStorage.setItem(LOCATION_SETTINGS_KEY, json);
+    if (cache) cache.locationSettingsJson = json;
+  }
   return settings;
 }
 
@@ -83,19 +88,27 @@ export function clearPrayerCaches() {
 }
 
 export function persistLocation(location, mode, defaultCityKey) {
+  const appCache = getAppCache();
+  const saved = appCache && appCache.savedLocationSelection;
+  const json = location ? JSON.stringify(location) : null;
+  if (saved && saved.json === json && saved.mode === mode && saved.defaultCityKey === defaultCityKey) return false;
+
   const previousLocation = readStoredLocation();
   const previousKey = getLocationKey(previousLocation);
   const nextKey = getLocationKey(location);
   const changed = previousKey !== nextKey || Boolean(previousLocation) !== Boolean(location);
 
+  if (appCache) appCache.savedLocationSelection = null;
   localStorage.setItem("locationMode", mode);
   localStorage.setItem("defaultCityKey", defaultCityKey);
-  if (location) localStorage.setItem("location", JSON.stringify(location));
+  if (location) localStorage.setItem("location", json);
   else localStorage.removeItem("location");
 
-  const appCache = getAppCache();
-  if (appCache) appCache.location = location || null;
   if (changed) clearPrayerCaches();
+  if (appCache) {
+    appCache.location = location || null;
+    appCache.savedLocationSelection = { json, mode, defaultCityKey };
+  }
   return changed;
 }
 
@@ -124,13 +137,14 @@ export function persistLocationChoice(city, defaultCityKey) {
 
 export function getPersistedLocationSelection() {
   const location = readStoredLocation();
-  return location
-    ? {
-        location,
-        mode: localStorage.getItem("locationMode") || "auto",
-        defaultCityKey: localStorage.getItem("defaultCityKey") || "auto",
-      }
-    : null;
+  if (!location) return null;
+  const cache = getAppCache();
+  const saved = cache && cache.savedLocationSelection;
+  return {
+    location,
+    mode: saved ? saved.mode : localStorage.getItem("locationMode") || "auto",
+    defaultCityKey: saved ? saved.defaultCityKey : localStorage.getItem("defaultCityKey") || "auto",
+  };
 }
 
 export function getConfiguredLocationSelection(result) {

@@ -28,6 +28,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
     const messages = [];
     let nextTimer = 1;
     let pageBuilds = 0;
+    let widgetDeletes = 0;
     let redraws = 0;
     let capturedPage;
     let appDefinition;
@@ -81,7 +82,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
             widget: Object.fromEntries(['TEXT', 'FILL_RECT', 'PAGE_SCROLLBAR', 'IMG', 'BUTTON', 'GROUP', 'CIRCLE', 'RADIO_GROUP', 'STATE_BUTTON', 'WIDGET_PICKER', 'CHECKBOX_GROUP'].map(key => [key, key])),
             prop: { MORE: 'MORE', INIT: 'INIT', CUR_COLUMN: 'CUR_COLUMN', CHECKED: 'CHECKED', UNCHECKED: 'UNCHECKED' }, event: { SELECT: 'SELECT', CLICK_DOWN: 'CLICK_DOWN', MOVE: 'MOVE' },
             align: { CENTER_H: 1, CENTER_V: 2, LEFT: 3, RIGHT: 4 }, text_style: { WRAP: 1, NONE: 2, ELLIPSIS: 3 },
-            createWidget, deleteWidget(w) { if (current) current.widgets = current.widgets.filter(item => item !== w); },
+            createWidget, deleteWidget(w) { widgetDeletes++; if (current) current.widgets = current.widgets.filter(item => item !== w); },
             getTextLayout(text, { text_size, text_width, wrapped }) {
                 const width = Array.from(text.replace(/\p{Mark}/gu, '')).length * text_size * 0.5;
                 return { width: wrapped ? Math.min(width, text_width) : width,
@@ -94,7 +95,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
         '@zos/settings': { getSystemMode: () => ({ sleep: false, DND: false }) },
         '@zos/display': { setPageBrightTime({ brightTime }) { current.brightTime = brightTime; } },
         '@zos/page': { SCROLL_MODE_SWIPER: 1, SCROLL_ANIMATION_NONE: 0,
-            setScrollMode(options) { scroll = options.options; },
+            setScrollMode(options) { scroll = options.options; scrollIndex = 0; },
             swipeToIndex({ index }) { scrollIndex = index; scroll?.modeParams?.on_page?.(index); },
         },
         '@zos/interaction': {
@@ -204,8 +205,16 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
     }
     function texts() { return current?.widgets.filter(w => w.type === 'TEXT').map(w => w.text) || []; }
     function control(label) {
-        const found = current?.widgets.find(w => w.type === 'TEXT' &&
-            (label instanceof RegExp ? label.test(w.text) : w.text === label || w.text.startsWith(label + '\n')) && w.handlers.SELECT);
+        const matches = w => w.type === 'TEXT' && (label instanceof RegExp ? label.test(w.text) : w.text === label || w.text.startsWith(label + '\n'));
+        let found = current?.widgets.find(w => matches(w) && w.handlers.SELECT);
+        if (!found && current?.route.url === SETTINGS) {
+            const text = current.widgets.find(matches);
+            if (text) {
+                const x = text.x + text.w / 2, y = text.y + text.h / 2;
+                found = current.widgets.findLast(w => w.handlers.SELECT &&
+                    w.x <= x && x < w.x + w.w && w.y <= y && y < w.y + w.h);
+            }
+        }
         assert.ok(found, `Action ${String(label)} exists on screen:\n${texts().join('\n')}`);
         return found;
     }
@@ -245,6 +254,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
         reminders, vibrations, messages,
         get activeVibrationCount() { return activeVibrators.size; },
         get activeCompassCount() { return activeCompasses.size; },
+        get widgetDeleteCount() { return widgetDeletes; },
         swipeToPage(index) { mocks['@zos/page'].swipeToIndex({ index }); },
         async dismissPrayerAlert() {
             const button = current.widgets.find(w => w.type === 'BUTTON');
@@ -333,6 +343,11 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
         },
         get textBounds() { return current.widgets.filter(w => w.type === 'TEXT').map(({ x, y, w, h }) => ({ x, y, w, h })); },
         openSettings: () => open(SETTINGS), openHome: () => open(HOME),
+        async tapSettingsIcon() {
+            const icon = current.widgets.find(w => w.src === 'image/ic_QA_40px.png');
+            assert.ok(icon, 'Settings icon is visible on Home');
+            icon.handlers.SELECT(); await flush();
+        },
         async tap(label) { control(label).handlers.SELECT(); await flush(); },
         async selectWithCrown(label) {
             const w = control(label);

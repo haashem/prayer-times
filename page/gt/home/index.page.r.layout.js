@@ -28,36 +28,30 @@ const CONTENT_WIDTH = DEVICE_WIDTH - SIDE_PADDING * 2;
 const CITY_Y = px(36);
 const CITY_H = px(52);
 const CITY_FONT_SIZE = px(36);
-const CITY_PAD_H = px(20); // horizontal padding inside pill
+const CITY_WIDTH = DEVICE_WIDTH / 2.4;
+const CITY_X = (DEVICE_WIDTH - CITY_WIDTH) / 2;
+const CITY_TEXT_INSET = 6;
 
-export function getCityBgStyle(textLen) {
-  const textW = Math.ceil(textLen * CITY_FONT_SIZE * 0.55);
-  const pillW = textW + CITY_PAD_H * 2;
-  return {
-    x: (DEVICE_WIDTH - pillW) / 2,
-    y: CITY_Y,
-    w: pillW,
-    h: CITY_H,
-    radius: CITY_H / 2,
-    color: COLORS.cellBg,
-  };
-}
+export const CITY_BG_STYLE = {
+  x: CITY_X,
+  y: CITY_Y,
+  w: CITY_WIDTH,
+  h: CITY_H,
+  radius: CITY_H / 2,
+  color: COLORS.cellBg,
+};
 
-export function getCityTextStyle(textLen) {
-  const textW = Math.ceil(textLen * CITY_FONT_SIZE * 0.55);
-  const pillW = textW + CITY_PAD_H * 2;
-  return {
-    x: (DEVICE_WIDTH - pillW) / 2,
-    y: CITY_Y,
-    w: pillW,
-    h: CITY_H,
-    text_size: CITY_FONT_SIZE,
-    color: COLORS.title,
-    align_h: align.CENTER_H,
-    align_v: align.CENTER_V,
-    text_style: text_style.NONE,
-  };
-}
+export const CITY_TEXT_STYLE = {
+  x: CITY_X + CITY_TEXT_INSET,
+  y: CITY_Y,
+  w: CITY_WIDTH - CITY_TEXT_INSET * 2,
+  h: CITY_H,
+  text_size: CITY_FONT_SIZE,
+  color: COLORS.title,
+  align_h: align.CENTER_H,
+  align_v: align.CENTER_V,
+  text_style: text_style.NONE,
+};
 
 // ── Prayer List ──
 export const GRID_START_X = SIDE_PADDING;
@@ -69,14 +63,14 @@ export const GRID_CELL_H = px(88);
 const GRID_RADIUS = px(16);
 
 
-export function getPrayerCellBgStyle(x, y, isActive) {
+export function getHighlightedCellStyle(x, y) {
   return {
     x,
     y,
     w: GRID_CELL_W,
     h: GRID_CELL_H,
     radius: GRID_RADIUS,
-    color: isActive ? COLORS.cellBgPressed : COLORS.background,
+    color: COLORS.cellBgPressed,
   };
 }
 

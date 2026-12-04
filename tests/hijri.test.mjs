@@ -515,9 +515,13 @@ test('prayer highlight persists and handles prayer boundaries, sunrise, and midn
 test('additional languages have complete catalogs and localized dates and digits', async () => {
     const { load } = await runtime();
     const i18n = await load('utils/i18n.js');
-    const source = await readFile(resolve(root, 'utils/i18n.js'), 'utf8');
-    const english = source.split('    english: {')[1].split('    farsi: {')[0];
-    const keys = [...english.matchAll(/^        (\w+):/gm)].map((match) => match[1]).sort();
+    const keys = [];
+    for (const file of ['display-i18n', 'i18n']) {
+        const source = await readFile(resolve(root, `utils/${file}.js`), 'utf8');
+        const english = source.split('    english: {')[1].split('    farsi: {')[0];
+        keys.push(...Array.from(english.matchAll(/^        (\w+):/gm), match => match[1]));
+    }
+    keys.sort();
     const cases = [
         ['indonesian', 'Subuh', 'Ramadan', '12'],
         ['turkish', 'İmsak', 'Ramazan', '12'],
@@ -528,11 +532,12 @@ test('additional languages have complete catalogs and localized dates and digits
         ['russian', 'Фаджр', 'Рамадан', '12'],
     ];
     for (const [language, fajr, ramadan, digits] of cases) {
-        const locale = (await load(`utils/locales/${language}.js`)).default;
-        assert.deepEqual(Object.keys(locale.translations).sort(), keys, language);
+        const { default: locale, details } = await load(`utils/locales/${language}.js`);
+        const translations = { ...locale.translations, ...details };
+        assert.deepEqual(Object.keys(translations).sort(), keys, language);
         for (const key of keys) {
-            assert.ok(locale.translations[key].trim(), `${language}: ${key}`);
-            assert.equal(i18n.t(key, language), i18n.localizeDigits(locale.translations[key], language));
+            assert.ok(translations[key].trim(), `${language}: ${key}`);
+            assert.equal(i18n.t(key, language), i18n.localizeDigits(translations[key], language));
         }
         assert.match(i18n.t('prayerNotificationTitle', language), /\{prayer\}/);
         assert.equal(Object.keys(locale.prayers).length, 6);
@@ -547,7 +552,7 @@ test('additional languages have complete catalogs and localized dates and digits
         i18n.setAppLanguage(language);
         assert.equal(i18n.refreshAppLanguage(), language);
         assert.equal(i18n.isRtl(), language === 'urdu');
-        assert.equal(i18n.t('settings'), locale.translations.settings);
+        assert.equal(i18n.t('settings'), translations.settings);
     }
     assert.equal(i18n.normalizeLanguage('unknown'), 'english');
 });
@@ -682,7 +687,7 @@ for (const shape of ['r', 's']) {
                     setStatusBarVisible() {},
                 },
                 '@zos/router': { push: (value) => opened.push(value) },
-                '@zos/device': { getDeviceInfo: () => ({ width: shape === 'r' ? 480 : 390, screenShape: shape }), SCREEN_SHAPE_SQUARE: 's' },
+                '@zos/device': { getDeviceInfo: () => ({ width: shape === 'r' ? 480 : 390, height: shape === 'r' ? 480 : 390, screenShape: shape }), SCREEN_SHAPE_SQUARE: 's' },
                 '@zos/utils': { px: (value) => value },
                 '@zos/display': { setPageBrightTime() {} },
                 '@zos/interaction': { onKey: ({ callback }) => { keyCallback = callback; }, offKey() {}, KEY_HOME: 1, KEY_SELECT: 2, KEY_EVENT_CLICK: 3 },

@@ -15,7 +15,7 @@ import { log as Logger } from "@zos/utils";
 import { getDeviceInfo, SCREEN_SHAPE_SQUARE } from "@zos/device";
 import { BasePage } from "@zeppos/zml/base-page";
 import { createQiblaCompass } from "./qibla";
-import { getAppLanguage, getPrayerLabel, localizeDigits, isRtl, t } from "../../../utils/i18n";
+import { getAppLanguage, getPrayerLabel, isRtl, t } from "../../../utils/display-i18n";
 import {
   getConfiguredLocationSelection,
   getLocationKey,
@@ -34,15 +34,15 @@ import {
   DEVICE_WIDTH,
   DEVICE_HEIGHT,
   COLORS,
-  getCityTextStyle,
-  getCityBgStyle,
+  CITY_TEXT_STYLE,
+  CITY_BG_STYLE,
   GRID_START_Y,
   GRID_START_X,
   GRID_COL_GAP,
   GRID_ROW_GAP,
   GRID_CELL_W,
   GRID_CELL_H,
-  getPrayerCellBgStyle,
+  getHighlightedCellStyle,
   getPrayerLabelStyle,
   getPrayerTimeStyle,
   getPrayerPeriodStyle,
@@ -54,6 +54,8 @@ import {
 const logger = Logger.getLogger("prayer-times");
 
 const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+// Zepp's standard page-switch animation is 300 ms. Cached content is already usable.
+const PAGE_TRANSITION_MS = 300;
 
 Page(
   BasePage({
@@ -69,7 +71,6 @@ Page(
       qibla: null,
       qiblaVisible: false,
       startupTimer: null,
-      lastLocationSyncAt: 0,
       locationSyncToken: 0,
       prayerRequestToken: 0,
       homeActive: false,
@@ -108,25 +109,31 @@ Page(
       });
       createWidget(widget.PAGE_SCROLLBAR);
 
-      // Restore the last location and today's compact cache immediately. The
-      // phone sync below only needs to update the UI if its selected city changed.
+      this.restorePrayerTimes();
+    },
+
+    restorePrayerTimes() {
       const calculation = getPrayerCalculationSettings();
       applyPrayerCalculationSettings(calculation);
       this.state.location = readStoredLocation();
       const storedTodayData = loadTodayPrayerData(this.state.location, calculation);
       if (storedTodayData) {
+        this.clearLoading();
         this.renderUI(storedTodayData);
       } else {
         const selection = this.state.location && getPersistedLocationSelection();
         this.showLoading(t(this.getLocationLoadingKey(selection)));
       }
 
-      // Defer reminder recovery and phone sync until the first build returns.
+      this.scheduleHomeRefresh(Boolean(storedTodayData));
+    },
+
+    scheduleHomeRefresh(hasPrayerTimes) {
       this.state.startupTimer = setTimeout(() => {
         this.state.startupTimer = null;
         ensureAdhkarSchedule();
         this.initializeLocationSelection();
-      }, 0);
+      }, hasPrayerTimes ? PAGE_TRANSITION_MS : 0);
     },
 
     configurePageScroll() {
@@ -164,7 +171,6 @@ Page(
     },
 
     initializeLocationSelection() {
-      this.state.lastLocationSyncAt = Date.now();
       const syncToken = ++this.state.locationSyncToken;
       this.request({ method: "GET_LOCATION_SETTINGS" })
         .then((data) => {
@@ -211,16 +217,12 @@ Page(
     },
 
     showLoading(message) {
+      if (this.state.loadingWidget) {
+        this.state.loadingWidget.setProperty(prop.MORE, { text: message });
+        return;
+      }
       this.clearUI();
-      this.clearLoading();
       const container = this.state.prayerContainer;
-      this.state.loadingBg = container.createWidget(widget.FILL_RECT, {
-        x: 0,
-        y: 0,
-        w: DEVICE_WIDTH,
-        h: DEVICE_HEIGHT,
-        color: COLORS.background,
-      });
       this.state.loadingWidget = container.createWidget(widget.TEXT, {
         ...NO_DATA_STYLE,
         text: message,
@@ -229,10 +231,6 @@ Page(
     },
 
     clearLoading() {
-      if (this.state.loadingBg) {
-        deleteWidget(this.state.loadingBg);
-        this.state.loadingBg = null;
-      }
       if (this.state.loadingWidget) {
         deleteWidget(this.state.loadingWidget);
         this.state.loadingWidget = null;
@@ -253,14 +251,12 @@ Page(
             this.activateLocation({ location: loc, mode: "auto", defaultCityKey: "auto" });
           } else {
             logger.error("Location detection failed");
-            this.clearLoading();
             this.showLoading(t("locationDetectionFailed"));
           }
         })
         .catch((err) => {
           if (syncToken && syncToken !== this.state.locationSyncToken) return;
           logger.error("Location error: " + JSON.stringify(err));
-          this.clearLoading();
           this.showLoading(t("checkPhoneConnection"));
         });
     },
@@ -299,23 +295,21 @@ Page(
             storePrayerMonthCache(data.result.cache);
             deferPrayerNotificationScheduleRefresh();
 
-            this.clearLoading();
             const todayData = loadTodayPrayerData(this.state.location);
             if (todayData) {
+              this.clearLoading();
               this.renderUI(todayData);
             } else {
               this.showLoading(t("noDataToday"));
             }
           } else {
             logger.error("API response invalid");
-            this.clearLoading();
             this.showLoading(t("failedLoadData"));
           }
         })
         .catch((err) => {
           if (!isCurrentRequest()) return;
           logger.error("Fetch error: " + (err && err.message ? err.message : JSON.stringify(err)));
-          this.clearLoading();
           this.showLoading(t("networkError"));
         });
     },
@@ -356,22 +350,9 @@ Page(
       this.clearUI();
       const container = this.state.prayerContainer;
 
-      // ── Header: City with fixed width ──
-      const fixedCityW = DEVICE_WIDTH / 2.4;
-      const cityTextPad = 6;
-      const cityBgStyle = getCityBgStyle(1);
-      const cityTextStyle = getCityTextStyle(1);
-
-      const cityBg = this.trackWidget(container.createWidget(widget.FILL_RECT, {
-        ...cityBgStyle,
-        w: fixedCityW,
-        x: (DEVICE_WIDTH - fixedCityW) / 2,
-      }));
-
+      const cityBg = this.trackWidget(container.createWidget(widget.FILL_RECT, CITY_BG_STYLE));
       const cityText = this.trackWidget(container.createWidget(widget.TEXT, {
-        ...cityTextStyle,
-        w: fixedCityW - cityTextPad * 2,
-        x: (DEVICE_WIDTH - fixedCityW) / 2 + cityTextPad,
+        ...CITY_TEXT_STYLE,
         text: cityName,
       }));
 
@@ -412,7 +393,9 @@ Page(
         const isActive = i === activePrayerIndex;
         const key = PRAYER_KEYS[i];
         const { time, period } = getPrayerTimeParts(todayData.timings[key], timeFormat, language);
-        this.trackWidget(container.createWidget(widget.FILL_RECT, getPrayerCellBgStyle(x, y, isActive)));
+        if (isActive) {
+          this.trackWidget(container.createWidget(widget.FILL_RECT, getHighlightedCellStyle(x, y)));
+        }
         this.trackWidget(container.createWidget(widget.TEXT, {
           ...getPrayerLabelStyle(x, y, isActive),
           text: getPrayerLabel(key, language),
@@ -464,11 +447,13 @@ Page(
     onCall(data) {
       if (!this.state.homeActive) return;
       if (data && data.type === "LOCATION_SETTINGS_CHANGED") {
+        // The queued request will read the latest phone selection.
+        if (this.state.startupTimer !== null) return;
         if (!data.key || data.key === "defaultCityKey") {
           this.showLoading(t("loadingPrayerTimes"));
         }
-        this.showPrayerPage();
-        if (this.state.startupTimer === null) this.initializeLocationSelection();
+        if (this.state.qiblaVisible) this.showPrayerPage();
+        this.initializeLocationSelection();
       }
     },
 
@@ -478,33 +463,15 @@ Page(
         : "detectingLocation";
     },
 
-    applyPersistedLocationChange() {
-      const selection = getPersistedLocationSelection();
-      const nextLocation = selection ? selection.location : null;
-      if (getLocationKey(nextLocation) === getLocationKey(this.state.location)) return null;
-
-      this.state.location = nextLocation;
-      return this.getLocationLoadingKey(selection);
-    },
-
     onResume() {
-      if (!this.state.prayerContainer || this.state.startupTimer !== null) return;
-      ensureAdhkarSchedule();
+      if (!this.state.prayerContainer || this.state.homeActive) return;
       this.state.homeActive = true;
-
-      const calculationChanged = applyPrayerCalculationSettings();
-      if (calculationChanged) this.state.prayerRequestToken++;
-      const loadingKey = this.applyPersistedLocationChange() || (calculationChanged ? "loadingPrayerTimes" : null);
-      if (loadingKey) this.showLoading(t(loadingKey));
-      if (!loadingKey && Date.now() - this.state.lastLocationSyncAt < 200) return;
-
-      this.showPrayerPage();
-      this.initializeLocationSelection();
+      if (this.state.qiblaVisible) this.showPrayerPage();
+      this.restorePrayerTimes();
     },
 
     onPause() {
       this.state.homeActive = false;
-      this.state.lastLocationSyncAt = 0;
       this.state.prayerRequestToken++;
       this.state.locationSyncToken++;
       if (this.state.startupTimer !== null) {
@@ -523,8 +490,10 @@ Page(
       this.state.qiblaVisible = false;
       this.state.prayerContainer = null;
       this.state.qiblaContainer = null;
-      this.clearLoading();
-      this.clearUI();
+      // The router owns the outgoing widget tree until the transition finishes.
+      this.state.loadingWidget = null;
+      this.state.uiWidgets = [];
+      this.state.renderedUI = null;
       logger.debug("prayer-times page onDestroy");
     },
   })

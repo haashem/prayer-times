@@ -2,7 +2,76 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWatch, at } from './helpers/watch.mjs';
 
+for (const entry of ['launch', 'back from Settings']) {
+    test(`cached Home leaves the transition free of sync and reminder work on ${entry}`, async () => {
+        const reads = [];
+        const writes = [];
+        const storage = new class extends Map {
+            get(key) { reads.push(key); return super.get(key); }
+            set(key, value) { writes.push(key); return super.set(key, value); }
+        }();
+        const device = { now: at('2026-11-15', '08:00'), storage, alarms: new Map(), nextAlarmId: 1 };
+        const requests = [];
+        const watch = await createWatch({ device, phoneRequest: ({ method }) => {
+            requests.push(method);
+            return Promise.resolve({ result: { cities: [], defaultCityKey: 'auto' } });
+        } });
+        await watch.providePrayerTimes({});
+        await watch.openHome();
+        if (entry === 'back from Settings') {
+            await watch.elapse(1000);
+            await watch.tapSettingsIcon();
+            reads.length = 0;
+            writes.length = 0;
+            requests.length = 0;
+            await watch.back();
+        }
+        assert.ok(watch.screen.includes('06:00'));
+        await watch.elapse(299);
+        assert.deepEqual(requests, []);
+        assert.ok(!reads.includes('adhkarSettingsV1'));
+        await watch.elapse(1);
+        assert.deepEqual(requests, ['GET_LOCATION_SETTINGS']);
+        if (entry === 'back from Settings') assert.deepEqual(writes, []);
+    });
+}
+
+test('opening Settings leaves the outgoing Home widgets to the router', async () => {
+    const watch = await createWatch();
+    await watch.providePrayerTimes({});
+    await watch.openHome();
+    await watch.tapSettingsIcon();
+    assert.ok(watch.screen.includes('Prayer Alerts'));
+    assert.equal(watch.widgetDeleteCount, 0);
+});
+
 for (const shape of ['r', 's']) {
+    test(`${shape}: Settings draws nearby rows, restores focus and applies time format on Back`, async () => {
+        const watch = await createWatch({ shape, reusePageState: true });
+        await watch.providePrayerTimes({});
+        await watch.openHome();
+        await watch.tapSettingsIcon();
+        const chevrons = () => watch.scene.filter(w => w.src === 'image/chevron_right.png').length;
+        assert.equal(chevrons(), 4);
+        assert.ok(!watch.screen.includes('Help'));
+        watch.swipeToPage(10);
+        assert.ok(watch.screen.includes('Help'));
+        await watch.tap('Help');
+        await watch.back();
+        assert.equal(watch.scrollIndex, 10);
+        watch.swipeToPage(3);
+        const count = chevrons();
+        watch.swipeToPage(10);
+        watch.swipeToPage(3);
+        assert.equal(chevrons(), count);
+        await watch.tap('Time format');
+        await watch.tap('12-hour (AM/PM)');
+        await watch.back();
+        await watch.back();
+        assert.ok(watch.screen.includes('6:00'));
+        assert.ok(watch.screen.includes('AM'));
+    });
+
     test(`${shape}: cached launch draws prayer times before starting sync or building Qibla`, async () => {
         const reads = [];
         const storage = new class extends Map {
@@ -26,7 +95,7 @@ for (const shape of ['r', 's']) {
         assert.equal(reads.includes('adhkarSettingsV1'), false);
         assert.deepEqual(requests, []);
 
-        await watch.runPendingTasks();
+        await watch.elapse(300);
         assert.deepEqual(requests, ['GET_LOCATION_SETTINGS']);
         assert.equal(reads.includes('adhkarSettingsV1'), true);
         assert.equal(watch.activeCompassCount, 0);
@@ -42,6 +111,22 @@ for (const shape of ['r', 's']) {
         assert.equal(watch.activeCompassCount, 0);
     });
 }
+
+test('a quick Settings visit cancels old startup work and the rebuilt Home syncs once', async () => {
+    const requests = [];
+    const watch = await createWatch({ phoneRequest: ({ method }) => {
+        requests.push(method);
+        return new Promise(() => {});
+    } });
+    await watch.providePrayerTimes({});
+    await watch.openHome();
+    await watch.tapSettingsIcon();
+    await watch.elapse(500);
+    assert.deepEqual(requests, []);
+    await watch.back();
+    await watch.elapse(300);
+    assert.deepEqual(requests, ['GET_LOCATION_SETTINGS']);
+});
 
 test('fresh launch shows location loading and can open Qibla before phone sync', async () => {
     const requests = [];

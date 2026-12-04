@@ -1,7 +1,7 @@
 import { set as setAlarm, cancel as cancelAlarm, REPEAT_ONCE } from "@zos/alarm";
 import { localStorage } from "@zos/storage";
 import { formatPrayerTime } from "./time-format";
-import { getPrayerLabel, t } from "./i18n";
+import { getPrayerLabel, t } from "./display-i18n";
 import { PRAYER_CACHE_KEY, getNextPrayerOccurrence } from "./prayer-cache";
 
 export const PRAYER_NOTIFICATION_KEYS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
