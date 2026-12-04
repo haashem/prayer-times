@@ -13,7 +13,7 @@ const phrases = [
     ['لَا إِلَهَ إِلَّا اللَّهُ', 'There is no deity but Allah', 'Muslim 2137a'],
     ['أَسْتَغْفِرُ اللَّهَ', 'I seek forgiveness from Allah', 'Muslim 2702a'],
     ['سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', 'Glory and praise be to Allah', 'Muslim 2691'],
-    ['اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', 'O Allah, bless Muhammad', 'Muslim 405'],
+    ['اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّدٍ', 'O Allah, bless Muhammad and his family', 'Muslim 405'],
 ];
 async function openAdhkar(watch) { await watch.openSettings(); await watch.tap('Adhkar'); }
 async function enable(watch) { await openAdhkar(watch); await watch.tap('Reminders'); }

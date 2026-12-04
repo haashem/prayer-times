@@ -87,7 +87,7 @@ Arabic phrases and the English meanings were checked against:
   Alhamdulillah, Allahu akbar, La ilaha illa Allah.
 - [Sahih Muslim 2702a](https://sunnah.com/muslim:2702a): seeking forgiveness.
 - [Sahih Muslim 2691](https://sunnah.com/muslim:2691): Subhan Allahi wa bihamdihi.
-- [Sahih Muslim 405](https://sunnah.com/muslim:405): Allahumma salli ala Muhammad (opening of the longer salawat).
+- The salawat asks Allah to bless Muhammad and his family. [Sahih Muslim 405](https://sunnah.com/muslim:405)
 
 `utils/adhkar-content.js` retains a reference and URL per phrase. The app does
 not reproduce repetition counts or reward claims from those narrations, and

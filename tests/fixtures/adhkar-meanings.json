@@ -6,7 +6,7 @@
     "There is no deity but Allah",
     "I seek forgiveness from Allah",
     "Glory and praise be to Allah",
-    "O Allah, bless Muhammad"
+    "O Allah, bless Muhammad and his family"
   ],
   "arabic": [
     "تنزيه الله عن كل نقص",
@@ -15,7 +15,7 @@
     "لا معبود بحق إلا الله",
     "أطلب المغفرة من الله",
     "أنزّه الله عن كل نقص وأحمده",
-    "اللهم أثنِ على محمد وارفع درجته"
+    "اللهم أثنِ على محمد وآله وارفع درجاتهم"
   ],
   "farsi": [
     "خداوند از هر نقصی پاک است",
@@ -24,7 +24,7 @@
     "هیچ معبود برحقی جز الله نیست",
     "از خداوند آمرزش می‌خواهم",
     "خداوند پاک و منزّه است و او را می‌ستایم",
-    "خدایا بر محمد درود فرست"
+    "خدایا بر محمد و خاندانش درود فرست"
   ],
   "indonesian": [
     "Mahasuci Allah",
@@ -33,7 +33,7 @@
     "Tidak ada tuhan yang berhak disembah selain Allah",
     "Aku memohon ampun kepada Allah",
     "Mahasuci Allah dan segala puji bagi-Nya",
-    "Ya Allah, limpahkanlah selawat kepada Muhammad"
+    "Ya Allah, limpahkanlah selawat kepada Muhammad dan keluarganya"
   ],
   "turkish": [
     "Allah her türlü eksiklikten uzaktır",
@@ -42,7 +42,7 @@
     "Allah’tan başka ibadete layık ilah yoktur",
     "Allah’tan bağışlanma dilerim",
     "Allah’ı eksikliklerden uzak tutar, O’na hamd ederim",
-    "Allah’ım, Muhammed’e salât eyle"
+    "Allah’ım, Muhammed’e ve ailesine salât eyle"
   ],
   "urdu": [
     "اللہ ہر عیب سے پاک ہے",
@@ -51,7 +51,7 @@
     "اللہ کے سوا کوئی معبودِ برحق نہیں",
     "میں اللہ سے بخشش مانگتا ہوں",
     "اللہ پاک ہے اور سب تعریفیں اسی کے لیے ہیں",
-    "اے اللہ، محمد پر رحمت نازل فرما"
+    "اے اللہ، محمد اور آلِ محمد پر رحمت نازل فرما"
   ],
   "malay": [
     "Maha Suci Allah",
@@ -60,7 +60,7 @@
     "Tiada tuhan yang berhak disembah selain Allah",
     "Aku memohon keampunan daripada Allah",
     "Maha Suci Allah dan segala puji bagi-Nya",
-    "Ya Allah, limpahkanlah selawat kepada Muhammad"
+    "Ya Allah, limpahkanlah selawat kepada Muhammad dan keluarganya"
   ],
   "bengali": [
     "আল্লাহ সব ত্রুটি থেকে পবিত্র",
@@ -69,7 +69,7 @@
     "আল্লাহ ছাড়া কোনো সত্য উপাস্য নেই",
     "আমি আল্লাহর কাছে ক্ষমা চাই",
     "আল্লাহ পবিত্র এবং সমস্ত প্রশংসা তাঁর",
-    "হে আল্লাহ, মুহাম্মদের ওপর রহমত বর্ষণ করুন"
+    "হে আল্লাহ, মুহাম্মদ ও তাঁর পরিবারের ওপর রহমত বর্ষণ করুন"
   ],
   "french": [
     "Gloire à Allah",
@@ -78,7 +78,7 @@
     "Nulle divinité ne mérite l’adoration sauf Allah",
     "Je demande pardon à Allah",
     "Gloire et louange à Allah",
-    "Ô Allah, bénis Muhammad"
+    "Ô Allah, bénis Muhammad et sa famille"
   ],
   "russian": [
     "Аллах пречист",
@@ -87,6 +87,6 @@
     "Нет божества, достойного поклонения, кроме Аллаха",
     "Прошу у Аллаха прощения",
     "Аллах пречист, и Ему хвала",
-    "О Аллах, благослови Мухаммада"
+    "О Аллах, благослови Мухаммада и его семью"
   ]
 }
