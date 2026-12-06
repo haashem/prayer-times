@@ -35,7 +35,7 @@ export function formatPrayerTime(value, format, language) {
 
 export function getPrayerTimeParts(value, format, language) {
     const formatted = formatPrayerTime(value, format, language);
-    const separator = formatted.lastIndexOf(" ");
+    const separator = formatted.indexOf(" ");
     return separator < 0
         ? { time: formatted, period: "" }
         : { time: formatted.slice(0, separator), period: formatted.slice(separator + 1) };

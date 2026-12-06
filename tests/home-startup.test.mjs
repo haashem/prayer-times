@@ -71,6 +71,27 @@ test('Balance uses Canvas on launch and Back; other round devices use native pra
     }
 });
 
+for (const [language, fajr, am, pm, firstTime] of [
+    ['farsi', 'صبح', 'ق.ظ', 'ب.ظ', '۶:۰۰'],
+    ['arabic', 'الفجر', 'ص', 'م', '٦:٠٠'],
+    ['arabic-latin', 'الفجر', 'ص', 'م', '6:00'],
+    ['urdu', 'فجر', 'قبل دوپہر', 'بعد دوپہر', '۶:۰۰'],
+]) {
+    test(`Balance uses native ${language} labels and draws numeric times on Canvas`, async () => {
+        const storage = new Map([['prayerTimeFormat', '12']]);
+        const device = { now: at('2026-11-15', '08:00'), storage, alarms: new Map(), nextAlarmId: 1 };
+        const watch = await createWatch({ device, language });
+        await watch.providePrayerTimes({});
+        await watch.openHome();
+        const nativeText = watch.scene.filter(w => w.type === 'TEXT').map(w => w.text);
+        for (const label of [fajr, am, pm]) assert.ok(nativeText.includes(label), label);
+        const canvas = watch.scene.find(w => w.type === 'CANVAS');
+        const times = canvas.commands.filter(c => c.method === 'drawText').map(c => c.text);
+        assert.equal(times.length, 6);
+        assert.equal(times[0], firstTime);
+    });
+}
+
 test('returning Home applies calculation edits made after the preference cache was filled', async () => {
     const storage = new Map();
     const device = { now: at('2026-11-15', '08:00'), storage, alarms: new Map(), nextAlarmId: 1 };
@@ -103,7 +124,7 @@ test('Home picks up the selected language on Back and after a restart', async ()
     await watch.tap('العربية');
     await watch.back();
     await watch.back();
-    assert.ok(watch.screen.includes('الفجر'));
+    assert.ok(watch.scene.some(w => w.type === 'TEXT' && w.text === 'الفجر'));
 
     const restarted = await watch.restart();
     await restarted.openHome();

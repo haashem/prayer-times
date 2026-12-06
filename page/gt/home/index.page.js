@@ -390,9 +390,12 @@ Page(
       const container = this.state.prayerContainer;
       const rtl = isRtl(language);
       const canvas = this.state.useCanvas ? this.trackWidget(createGridCanvas(container)) : null;
+      const addNativeText = (style, text) => this.trackWidget(container.createWidget(widget.TEXT, { ...style, text }));
       const addText = canvas
         ? createGridTextPainter(canvas, getAppCache() || this.state)
-        : (style, text) => this.trackWidget(container.createWidget(widget.TEXT, { ...style, text }));
+        : addNativeText;
+      // Use native text shaping for Arabic, Farsi and Urdu labels on Balance.
+      const addLabel = rtl ? addNativeText : addText;
 
       for (let i = 0; i < PRAYER_KEYS.length; i++) {
         const row = Math.floor(i / 2);
@@ -407,9 +410,9 @@ Page(
           if (canvas) drawHighlight(canvas, style);
           else this.trackWidget(container.createWidget(widget.FILL_RECT, style));
         }
-        addText(getPrayerLabelStyle(x, y, isActive), getPrayerLabel(key, language));
+        addLabel(getPrayerLabelStyle(x, y, isActive), getPrayerLabel(key, language));
         addText(getPrayerTimeStyle(x, y, isActive, timeFormat === "12"), time);
-        if (period) addText(getPrayerPeriodStyle(x, y, isActive), period);
+        if (period) addLabel(getPrayerPeriodStyle(x, y, isActive), period);
       }
 
       // Settings/help entry icon
