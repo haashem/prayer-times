@@ -27,6 +27,7 @@ for (const entry of ['launch', 'back from Settings']) {
             await watch.back();
         }
         assert.ok(watch.screen.includes('06:00'));
+        if (entry === 'back from Settings') assert.deepEqual(reads, []);
         await watch.elapse(299);
         assert.deepEqual(requests, []);
         assert.ok(!reads.includes('adhkarSettingsV1'));
@@ -43,6 +44,70 @@ test('opening Settings leaves the outgoing Home widgets to the router', async ()
     await watch.tapSettingsIcon();
     assert.ok(watch.screen.includes('Prayer Alerts'));
     assert.equal(watch.widgetDeleteCount, 0);
+});
+
+test('Balance uses Canvas on launch and Back; other round devices use native prayer cells', async () => {
+    for (const deviceSource of [8519936, 8519937, 8519939, 8126721]) {
+        const watch = await createWatch({ deviceSource });
+        await watch.providePrayerTimes({});
+        await watch.openHome();
+        for (const entry of ['launch', 'Back']) {
+            if (entry === 'Back') {
+                await watch.tapSettingsIcon();
+                assert.ok(watch.screen.includes('Prayer Times'));
+                await watch.back();
+            }
+            const canvas = watch.scene.find(widget => widget.type === 'CANVAS');
+            if (deviceSource === 8126721) {
+                assert.equal(canvas, undefined);
+                assert.ok(watch.scene.some(widget => widget.type === 'TEXT' && widget.text === 'Fajr'));
+            } else {
+                const text = canvas.commands.filter(command => command.method === 'drawText');
+                assert.equal(text.length, 12);
+                assert.equal(text[0].text, 'Fajr');
+                assert.equal(text[1].text, '06:00');
+            }
+        }
+    }
+});
+
+test('returning Home applies calculation edits made after the preference cache was filled', async () => {
+    const storage = new Map();
+    const device = { now: at('2026-11-15', '08:00'), storage, alarms: new Map(), nextAlarmId: 1 };
+    const watch = await createWatch({ device });
+    await watch.providePrayerTimes({});
+    await watch.openHome();
+    await watch.tapSettingsIcon();
+    await watch.tap('Calculation Method');
+    await watch.tap('Shia Ithna-Ashari');
+    await watch.back();
+    watch.swipeToPage(5);
+    await watch.tap('School');
+    await watch.tap('Hanafi');
+    await watch.back();
+    assert.ok(storage.has('prayerToday'));
+
+    await watch.back();
+    assert.deepEqual(JSON.parse(storage.get('prayerAppliedCalculationV1')), { method: 0, school: 1 });
+    assert.equal(storage.has('prayerMonth'), false);
+    assert.equal(watch.screen.includes('06:00'), false);
+});
+
+test('Home picks up the selected language on Back and after a restart', async () => {
+    const watch = await createWatch();
+    await watch.providePrayerTimes({});
+    await watch.openHome();
+    await watch.tapSettingsIcon();
+    watch.swipeToPage(7);
+    await watch.tap('Language');
+    await watch.tap('العربية');
+    await watch.back();
+    await watch.back();
+    assert.ok(watch.screen.includes('الفجر'));
+
+    const restarted = await watch.restart();
+    await restarted.openHome();
+    assert.ok(restarted.screen.includes('الفجر'));
 });
 
 for (const shape of ['r', 's']) {

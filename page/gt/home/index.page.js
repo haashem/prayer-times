@@ -1,6 +1,7 @@
 import { ensureAdhkarSchedule } from "../../../utils/adhkar";
 import { getPrayerTimeParts, getTimeFormat } from "../../../utils/time-format";
-import { getHighlightedPrayer } from "../../../utils/prayer-highlight";
+import { getHighlightedPrayer, getPrayerHighlight } from "../../../utils/prayer-highlight";
+import { appPreferences, getAppCache } from "../../../utils/app-preferences";
 import { createWidget, deleteWidget, widget, prop, event, setStatusBarVisible } from "@zos/ui";
 import { setPageBrightTime } from "@zos/display";
 import { push } from "@zos/router";
@@ -14,8 +15,9 @@ import { Time } from "@zos/sensor";
 import { log as Logger } from "@zos/utils";
 import { getDeviceInfo, SCREEN_SHAPE_SQUARE } from "@zos/device";
 import { BasePage } from "@zeppos/zml/base-page";
+import { createGridCanvas, createGridTextPainter, drawHighlight } from "./canvas-grid";
 import { createQiblaCompass } from "./qibla";
-import { getAppLanguage, getPrayerLabel, isRtl, t } from "../../../utils/display-i18n";
+import { refreshAppLanguage, getPrayerLabel, isRtl, t } from "../../../utils/display-i18n";
 import {
   getConfiguredLocationSelection,
   getLocationKey,
@@ -53,6 +55,7 @@ import {
 
 const logger = Logger.getLogger("prayer-times");
 
+const BALANCE_DEVICE_SOURCES = [8519936, 8519937, 8519939];
 const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
 // Zepp's standard page-switch animation is 300 ms. Cached content is already usable.
 const PAGE_TRANSITION_MS = 300;
@@ -83,7 +86,8 @@ Page(
       // Without this, AOD will dismiss the app back to the watch face.
       setPageBrightTime({ brightTime: 30000 });
 
-      const { screenShape } = getDeviceInfo();
+      const { screenShape, deviceSource } = getDeviceInfo();
+      this.state.useCanvas = BALANCE_DEVICE_SOURCES.includes(deviceSource);
 
       // Hide system title bar on square watches to avoid overlay on app content.
       if (screenShape === SCREEN_SHAPE_SQUARE) {
@@ -319,7 +323,8 @@ Page(
     getHighlightedPrayerIndex(todayData) {
       const time = new Time();
       const nowMinutes = time.getHours() * 60 + time.getMinutes();
-      return PRAYER_KEYS.indexOf(getHighlightedPrayer(todayData.timings, nowMinutes));
+      const mode = getPrayerHighlight(appPreferences);
+      return PRAYER_KEYS.indexOf(getHighlightedPrayer(todayData.timings, nowMinutes, mode));
     },
 
     // ── Render ──
@@ -339,8 +344,8 @@ Page(
 
     renderUI(todayData) {
       const cityName = this.state.location.city;
-      const language = getAppLanguage();
-      const timeFormat = getTimeFormat();
+      const language = refreshAppLanguage(appPreferences);
+      const timeFormat = getTimeFormat(appPreferences);
       const activePrayerIndex = this.getHighlightedPrayerIndex(todayData);
       const previous = this.state.renderedUI;
       if (previous && previous.data === todayData && previous.city === cityName &&
@@ -384,6 +389,10 @@ Page(
     renderPrayerGrid(todayData, activePrayerIndex, timeFormat, language) {
       const container = this.state.prayerContainer;
       const rtl = isRtl(language);
+      const canvas = this.state.useCanvas ? this.trackWidget(createGridCanvas(container)) : null;
+      const addText = canvas
+        ? createGridTextPainter(canvas, getAppCache() || this.state)
+        : (style, text) => this.trackWidget(container.createWidget(widget.TEXT, { ...style, text }));
 
       for (let i = 0; i < PRAYER_KEYS.length; i++) {
         const row = Math.floor(i / 2);
@@ -394,22 +403,13 @@ Page(
         const key = PRAYER_KEYS[i];
         const { time, period } = getPrayerTimeParts(todayData.timings[key], timeFormat, language);
         if (isActive) {
-          this.trackWidget(container.createWidget(widget.FILL_RECT, getHighlightedCellStyle(x, y)));
+          const style = getHighlightedCellStyle(x, y);
+          if (canvas) drawHighlight(canvas, style);
+          else this.trackWidget(container.createWidget(widget.FILL_RECT, style));
         }
-        this.trackWidget(container.createWidget(widget.TEXT, {
-          ...getPrayerLabelStyle(x, y, isActive),
-          text: getPrayerLabel(key, language),
-        }));
-        this.trackWidget(container.createWidget(widget.TEXT, {
-          ...getPrayerTimeStyle(x, y, isActive, timeFormat === "12"),
-          text: time,
-        }));
-        if (period) {
-            this.trackWidget(container.createWidget(widget.TEXT, {
-                ...getPrayerPeriodStyle(x, y, isActive),
-                text: period,
-            }));
-        }
+        addText(getPrayerLabelStyle(x, y, isActive), getPrayerLabel(key, language));
+        addText(getPrayerTimeStyle(x, y, isActive, timeFormat === "12"), time);
+        if (period) addText(getPrayerPeriodStyle(x, y, isActive), period);
       }
 
       // Settings/help entry icon

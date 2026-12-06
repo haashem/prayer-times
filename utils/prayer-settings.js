@@ -1,4 +1,5 @@
 import { localStorage } from "@zos/storage";
+import { appPreferences, getAppCache } from "./app-preferences";
 import { PRAYER_CACHE_KEY, PRAYER_TODAY_CACHE_KEY } from "./prayer-cache";
 import { invalidatePrayerNotificationSchedule } from "./prayer-notifications";
 
@@ -17,7 +18,7 @@ export const PRAYER_SCHOOL_OPTIONS = [
 
 function readNumber(key, fallback) {
     try {
-        const stored = localStorage.getItem(key);
+        const stored = appPreferences.getItem(key);
         if (stored === null || stored === "") return fallback;
         const value = Number(stored);
         return isFinite(value) ? value : fallback;
@@ -41,16 +42,11 @@ function clearCachedPrayerTimes() {
         // Ignore storage failures; the next API fetch will still use current settings.
     }
 
-    try {
-        const app = getApp();
-        const appCache = app && app._options ? app._options.globalData : null;
-        if (appCache) {
-            appCache.prayerCache = null;
-            appCache.prayerData = null;
-            appCache.prayerDayKey = null;
-        }
-    } catch (e) {
-        // getApp is not available in every runtime context.
+    const appCache = getAppCache();
+    if (appCache) {
+        appCache.prayerCache = null;
+        appCache.prayerData = null;
+        appCache.prayerDayKey = null;
     }
 
     try {
@@ -75,7 +71,7 @@ export function setPrayerSchool(school) {
         : DEFAULT_PRAYER_SCHOOL;
     if (getPrayerSchool() !== nextSchool) {
         getAppliedPrayerCalculationSettings();
-        localStorage.setItem(PRAYER_SCHOOL_KEY, String(nextSchool));
+        appPreferences.setItem(PRAYER_SCHOOL_KEY, String(nextSchool));
     }
     return nextSchool;
 }
@@ -90,13 +86,13 @@ export function getPrayerCalculationSettings() {
 export function setPrayerMethod(method) {
     const nextMethod = normalizePrayerMethod(Number(method));
     getAppliedPrayerCalculationSettings();
-    localStorage.setItem(PRAYER_METHOD_KEY, String(nextMethod));
+    appPreferences.setItem(PRAYER_METHOD_KEY, String(nextMethod));
     return nextMethod;
 }
 
 // Preserve the settings of existing caches before a user edits their selection.
 export function getAppliedPrayerCalculationSettings(selected) {
-    const stored = localStorage.getItem(APPLIED_SETTINGS_KEY);
+    const stored = appPreferences.getItem(APPLIED_SETTINGS_KEY);
     if (stored) {
         try {
             const value = typeof stored === "string" ? JSON.parse(stored) : stored;
@@ -104,7 +100,7 @@ export function getAppliedPrayerCalculationSettings(selected) {
         } catch (e) { /* Reinitialize legacy or invalid metadata. */ }
     }
     const current = selected || getPrayerCalculationSettings();
-    localStorage.setItem(APPLIED_SETTINGS_KEY, JSON.stringify(current));
+    appPreferences.setItem(APPLIED_SETTINGS_KEY, JSON.stringify(current));
     return current;
 }
 
@@ -113,6 +109,6 @@ export function applyPrayerCalculationSettings(selected = getPrayerCalculationSe
     const applied = getAppliedPrayerCalculationSettings(selected);
     if (selected.method === applied.method && selected.school === applied.school) return false;
     clearCachedPrayerTimes();
-    localStorage.setItem(APPLIED_SETTINGS_KEY, JSON.stringify(selected));
+    appPreferences.setItem(APPLIED_SETTINGS_KEY, JSON.stringify(selected));
     return true;
 }

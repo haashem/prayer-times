@@ -1,17 +1,11 @@
 import { localStorage } from "@zos/storage";
+import { getAppCache } from "./app-preferences";
 import { PRAYER_CACHE_KEY, PRAYER_TODAY_CACHE_KEY } from "./prayer-cache";
 import { deferPrayerNotificationScheduleInvalidation } from "./prayer-notifications";
 
 const LOCATION_SETTINGS_KEY = "locationSettingsV1";
 
-export function getAppCache() {
-  try {
-    const app = getApp();
-    return app && app._options ? app._options.globalData : null;
-  } catch (e) {
-    return null;
-  }
-}
+export { getAppCache };
 
 export function getLocationKey(location) {
   if (!location) return "";

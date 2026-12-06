@@ -11,7 +11,7 @@ export const at = (day, time) => new Date(`${day}T${time}:00`);
 
 // Only Zepp/phone boundaries are faked. Pages, layouts, routing parameters,
 // app startup, persistence, content and both schedulers execute production code.
-export async function createWatch({ shape = 'r', language = 'english', now = at('2026-11-15', '08:00'), device, reusePageState = false, phoneRequest = () => new Promise(() => {}) } = {}) {
+export async function createWatch({ shape = 'r', deviceSource = shape === 'r' ? 8519937 : 8323329, language = 'english', now = at('2026-11-15', '08:00'), device, reusePageState = false, phoneRequest = () => new Promise(() => {}) } = {}) {
     device ||= { now, storage: new Map(), alarms: new Map(), nextAlarmId: 1 };
     if (!device.storage.has('appLanguage')) device.storage.set('appLanguage', language);
     const width = shape === 'r' ? 480 : 390;
@@ -61,6 +61,12 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
             addEventListener(event, fn) { this.handlers[event] = fn; },
             createWidget(type, properties) { const child = createWidget(type, properties); this.children.push(child); child.parent = this; return child; },
         };
+        if (type === 'CANVAS') {
+            w.commands = [];
+            for (const method of ['drawRect', 'drawCircle', 'drawText']) {
+                w[method] = args => w.commands.push({ method, ...args });
+            }
+        }
         current.widgets.push(w);
         return w;
     }
@@ -79,7 +85,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
             cancel(id) { device.alarms.delete(id); },
         },
         '@zos/ui': {
-            widget: Object.fromEntries(['TEXT', 'FILL_RECT', 'PAGE_SCROLLBAR', 'IMG', 'BUTTON', 'GROUP', 'CIRCLE', 'RADIO_GROUP', 'STATE_BUTTON', 'WIDGET_PICKER', 'CHECKBOX_GROUP'].map(key => [key, key])),
+            widget: Object.fromEntries(['TEXT', 'FILL_RECT', 'PAGE_SCROLLBAR', 'IMG', 'BUTTON', 'GROUP', 'CIRCLE', 'RADIO_GROUP', 'STATE_BUTTON', 'WIDGET_PICKER', 'CHECKBOX_GROUP', 'CANVAS'].map(key => [key, key])),
             prop: { MORE: 'MORE', INIT: 'INIT', CUR_COLUMN: 'CUR_COLUMN', CHECKED: 'CHECKED', UNCHECKED: 'UNCHECKED' }, event: { SELECT: 'SELECT', CLICK_DOWN: 'CLICK_DOWN', MOVE: 'MOVE' },
             align: { CENTER_H: 1, CENTER_V: 2, LEFT: 3, RIGHT: 4 }, text_style: { WRAP: 1, NONE: 2, ELLIPSIS: 3 },
             createWidget, deleteWidget(w) { widgetDeletes++; if (current) current.widgets = current.widgets.filter(item => item !== w); },
@@ -90,7 +96,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
             },
             setStatusBarVisible() {}, redraw() { redraws++; },
         },
-        '@zos/device': { SCREEN_SHAPE_SQUARE: 1, getDeviceInfo: () => ({ width, height, screenShape: shape === 's' ? 1 : 0 }) },
+        '@zos/device': { SCREEN_SHAPE_SQUARE: 1, getDeviceInfo: () => ({ width, height, deviceSource, screenShape: shape === 's' ? 1 : 0 }) },
         '@zos/router': { push: route => navigation.push({ type: 'push', route }), back: () => navigation.push({ type: 'back' }) },
         '@zos/settings': { getSystemMode: () => ({ sleep: false, DND: false }) },
         '@zos/display': { setPageBrightTime({ brightTime }) { current.brightTime = brightTime; } },
@@ -104,6 +110,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
             onGesture({ callback }) { gestureCallback ||= callback; }, offGesture() { gestureCallback = null; },
             KEY_BACK: 4, GESTURE_RIGHT: 5,
             KEY_HOME: 1, KEY_SELECT: 2, KEY_EVENT_CLICK: 3,
+            KEY_EVENT_PRESS: 1, KEY_EVENT_RELEASE: 2,
         },
         '@zos/sensor': {
             Time: class {
@@ -203,7 +210,13 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
     async function open(url) {
         destroyPage(); stack.length = 0; stack.push({ url }); await mount(stack[0]);
     }
-    function texts() { return current?.widgets.filter(w => w.type === 'TEXT').map(w => w.text) || []; }
+    function texts() {
+        return current?.widgets.flatMap(w => {
+            if (w.type === 'TEXT') return [w.text];
+            if (w.type === 'CANVAS') return w.commands.filter(c => c.method === 'drawText').map(c => c.text);
+            return [];
+        }) || [];
+    }
     function control(label) {
         const matches = w => w.type === 'TEXT' && (label instanceof RegExp ? label.test(w.text) : w.text === label || w.text.startsWith(label + '\n'));
         let found = current?.widgets.find(w => matches(w) && w.handlers.SELECT);
@@ -325,6 +338,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
                 for (const key of ['type', 'x', 'y', 'w', 'h', 'text', 'text_size', 'text_style', 'color', 'align_h', 'align_v', 'radius', 'center_x', 'center_y', 'src', 'angle', 'selected']) {
                     if (w[key] !== undefined) copy[key] = w[key];
                 }
+                if (w.commands) copy.commands = w.commands;
                 if (w.parent) { copy.x += w.parent.x; copy.y += w.parent.y; }
                 return copy;
             });
@@ -363,7 +377,7 @@ export async function createWatch({ shape = 'r', language = 'english', now = at(
         advanceTo,
         async elapse(ms) { await advanceTo(new Date(device.now.getTime() + ms)); },
         closeApp() { destroyPage(); stack.length = 0; timers.clear(); },
-        async restart() { destroyPage(); timers.clear(); return createWatch({ shape, language, device }); },
+        async restart() { destroyPage(); timers.clear(); return createWatch({ shape, deviceSource, language, device }); },
         sleepUntil(target) { assert.ok(target >= device.now); destroyPage(); stack.length = 0; timers.clear(); device.now = new Date(target); },
         async deliverOverdueAlarm() { const alarm = nextAlarm(); assert.ok(alarm && alarm.time * 1000 <= device.now); await fire(alarm); await advanceTo(device.now); },
         failNextAlarmCreation() { failNextAlarm = true; },

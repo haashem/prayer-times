@@ -1,6 +1,7 @@
 // Home and Settings load this catalog on every entry. The full catalog in
 // i18n.js also includes the translations used inside individual settings pages.
 import { localStorage } from "@zos/storage";
+import { appPreferences } from "./app-preferences";
 import { getDisplayHijriDate } from "./hijri-settings";
 
 import indonesian from "./locales/indonesian";
@@ -260,24 +261,23 @@ export function getAppLanguage() {
         return cachedAppLanguage;
     }
 
+    return refreshAppLanguage();
+}
+
+export function refreshAppLanguage(storage = localStorage) {
     try {
-        cachedAppLanguage = normalizeLanguage(localStorage.getItem(APP_LANGUAGE_KEY));
+        cachedAppLanguage = normalizeLanguage(storage.getItem(APP_LANGUAGE_KEY));
     } catch (e) {
         cachedAppLanguage = DEFAULT_LANGUAGE;
     }
     return cachedAppLanguage;
 }
 
-export function refreshAppLanguage() {
-    cachedAppLanguage = null;
-    return getAppLanguage();
-}
-
 export function setAppLanguage(language) {
     const normalized = normalizeLanguage(language);
     if (cachedAppLanguage !== normalized) {
+        appPreferences.setItem(APP_LANGUAGE_KEY, normalized);
         cachedAppLanguage = normalized;
-        localStorage.setItem(APP_LANGUAGE_KEY, normalized);
     }
     return normalized;
 }

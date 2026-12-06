@@ -1,4 +1,5 @@
 import { localStorage } from "@zos/storage";
+import { appPreferences } from "./app-preferences";
 
 export const PRAYER_HIGHLIGHT_KEY = "prayerHighlight";
 export const HIGHLIGHT_OPTIONS = [
@@ -7,9 +8,9 @@ export const HIGHLIGHT_OPTIONS = [
 ];
 const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
-export function getPrayerHighlight() {
+export function getPrayerHighlight(storage = localStorage) {
     try {
-        return localStorage.getItem(PRAYER_HIGHLIGHT_KEY) === "next" ? "next" : "current";
+        return storage.getItem(PRAYER_HIGHLIGHT_KEY) === "next" ? "next" : "current";
     } catch (e) {
         return "current";
     }
@@ -17,7 +18,7 @@ export function getPrayerHighlight() {
 
 export function setPrayerHighlight(value) {
     const mode = value === "next" ? "next" : "current";
-    localStorage.setItem(PRAYER_HIGHLIGHT_KEY, mode);
+    appPreferences.setItem(PRAYER_HIGHLIGHT_KEY, mode);
     return mode;
 }
 

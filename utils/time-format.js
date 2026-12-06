@@ -1,4 +1,5 @@
 import { localStorage } from "@zos/storage";
+import { appPreferences } from "./app-preferences";
 import { localizeDigits, t } from "./display-i18n";
 
 export const TIME_FORMAT_KEY = "prayerTimeFormat";
@@ -7,9 +8,9 @@ export const TIME_FORMAT_OPTIONS = [
     { value: "12", labelKey: "timeFormat12" },
 ];
 
-export function getTimeFormat() {
+export function getTimeFormat(storage = localStorage) {
     try {
-        return localStorage.getItem(TIME_FORMAT_KEY) === "12" ? "12" : "24";
+        return storage.getItem(TIME_FORMAT_KEY) === "12" ? "12" : "24";
     } catch (e) {
         return "24";
     }
@@ -17,7 +18,7 @@ export function getTimeFormat() {
 
 export function setTimeFormat(value) {
     const format = value === "12" ? "12" : "24";
-    localStorage.setItem(TIME_FORMAT_KEY, format);
+    appPreferences.setItem(TIME_FORMAT_KEY, format);
     return format;
 }
 
