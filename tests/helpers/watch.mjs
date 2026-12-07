@@ -30,6 +30,7 @@ export async function createWatch({ shape = 'r', deviceSource = shape === 'r' ? 
     let pageBuilds = 0;
     let widgetDeletes = 0;
     let redraws = 0;
+    const cardSize = { w: width, margin: 0 };
     let capturedPage;
     let appDefinition;
     let app;
@@ -94,6 +95,7 @@ export async function createWatch({ shape = 'r', deviceSource = shape === 'r' ? 
                 return { width: wrapped ? Math.min(width, text_width) : width,
                     height: (wrapped ? Math.ceil(width / text_width) : 1) * text_size * 1.25 };
             },
+            setAppWidgetSize(size) { Object.assign(cardSize, size); }, getAppWidgetSize: () => cardSize,
             setStatusBarVisible() {}, redraw() { redraws++; },
         },
         '@zos/device': { SCREEN_SHAPE_SQUARE: 1, getDeviceInfo: () => ({ width, height, deviceSource, screenShape: shape === 's' ? 1 : 0 }) },
@@ -148,6 +150,7 @@ export async function createWatch({ shape = 'r', deviceSource = shape === 'r' ? 
             constructor(...args) { super(...(args.length ? args : [device.now.getTime()])); }
             static now() { return device.now.getTime(); }
         },
+        SecondaryWidget(definition) { capturedPage = definition; }, AppWidget(definition) { capturedPage = definition; },
         Page(definition) { capturedPage = definition; }, App(definition) { appDefinition = definition; },
         getApp: () => ({ _options: { globalData: app.globalData } }),
         setTimeout(fn, delay) { const id = nextTimer++; timers.set(id, { fn, time: device.now.getTime() + delay }); return id; },
@@ -357,6 +360,8 @@ export async function createWatch({ shape = 'r', deviceSource = shape === 'r' ? 
         },
         get textBounds() { return current.widgets.filter(w => w.type === 'TEXT').map(({ x, y, w, h }) => ({ x, y, w, h })); },
         openSettings: () => open(SETTINGS), openHome: () => open(HOME),
+        openSecondaryWidget: () => open('secondary-widget/gt/index'), openShortcutCard: () => open('app-widget/gt/index'),
+        resumeWidget() { current.page.onResume(); },
         async tapSettingsIcon() {
             const icon = current.widgets.find(w => w.src === 'image/ic_QA_40px.png');
             assert.ok(icon, 'Settings icon is visible on Home');
@@ -393,7 +398,8 @@ export async function createWatch({ shape = 'r', deviceSource = shape === 'r' ? 
             const { createPrayerMonthCache } = await load('utils/prayer-cache.js');
             const year = device.now.getFullYear(), month = device.now.getMonth() + 1;
             const days = Array.from({ length: new Date(year, month, 0).getDate() }, (_, index) => ({
-                timings: { Fajr: '06:00', Sunrise: '07:00', Dhuhr: '12:00', Asr: '15:00', Maghrib: '17:00', Isha: '19:00', ...times },
+                timings: { Fajr: '06:00', Sunrise: '07:00', Dhuhr: '12:00', Asr: '15:00', Maghrib: '17:00', Isha: '19:00',
+                    ...(typeof times === 'function' ? times(index + 1) : times) },
                 date: { gregorian: { date: `${String(index + 1).padStart(2, '0')}-${String(month).padStart(2, '0')}-${year}` },
                     hijri: { day: '01', month: { number: 6 }, year: '1448' } },
             }));

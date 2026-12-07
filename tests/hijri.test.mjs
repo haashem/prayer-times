@@ -593,16 +593,21 @@ test('secondary widget follows highlight mode and language on build and resume f
             globals: { SecondaryWidget: (definition) => { secondary = definition; } },
             mocks: {
                 '@zos/ui': {
-                    widget: { FILL_RECT: 'rect', TEXT: 'text' }, event: { SELECT: 'select' },
+                    widget: { FILL_RECT: 'rect', TEXT: 'text' }, event: { SELECT: 'select' }, prop: { MORE: 'more' },
+                    getTextLayout() { throw new Error('Native fallback should use native text'); },
                     align: { CENTER_H: 0, CENTER_V: 0 }, text_style: { NONE: 0, ELLIPSIS: 1, WRAP: 2 },
-                    createWidget: (type, options) => { drawn.push({ type, ...options }); return { addEventListener() {} }; },
-                    deleteWidget() {},
+                    createWidget(type, options) {
+                        const item = { type, ...options, addEventListener() {}, setProperty(_, changes) { Object.assign(this, changes); } };
+                        drawn.push(item);
+                        return item;
+                    },
+                    deleteWidget(item) { drawn.splice(drawn.indexOf(item), 1); },
                 },
                 '@zos/device': { getDeviceInfo: () => ({ width: 480, height: 480 }) },
                 '@zos/utils': { px: (value) => value, log: { getLogger: () => ({ debug() {}, error(message) { throw new Error(message); } }) } },
                 '@zos/router': { push() {} },
                 '@zos/sensor': { Time: class { getHours() { return Math.floor(minute / 60); } getMinutes() { return minute % 60; } } },
-                [resolve(root, 'utils/prayer-cache.js')]: { getStoredPrayerWindow: () => ({ today: { timings }, tomorrow: { timings } }) },
+                [resolve(root, 'utils/prayer-cache.js')]: { PRAYER_KEYS: Object.keys(timings), getStoredPrayerWindow: () => ({ today: { timings }, tomorrow: { timings } }) },
                 [resolve(root, 'utils/hijri-settings.js')]: { getDisplayHijriDate: (value) => value },
             },
         });
@@ -623,7 +628,6 @@ test('secondary widget follows highlight mode and language on build and resume f
         assert.ok(periodText.text_size < timeText.text_size);
         assert.ok(timeText.x + timeText.w < periodText.x);
         assert.ok(periodText.x + periodText.w <= timeText.x + layout.GRID_CELL_W);
-        assert.equal(secondary.timeToMinutes('15:20'), 920);
         r.storage.setItem('prayerTimeFormat', '24');
 
         for (const language of ['arabic', 'arabic-latin', 'farsi', 'urdu', 'english', 'french']) {
@@ -636,9 +640,7 @@ test('secondary widget follows highlight mode and language on build and resume f
             ]) {
                 minute = now;
                 r.storage.setItem('prayerHighlight', mode);
-                drawn.length = 0;
-                if (secondary.state.prayerData) secondary.onResume();
-                else secondary.build();
+                secondary.onResume();
                 const cells = drawn.filter((w) => w.type === 'rect' && w.w === layout.GRID_CELL_W);
                 assert.deepEqual(cells.flatMap((cell, index) => cell.color === layout.COLORS.cellBgPressed ? [keys[index]] : []), [expected], `${shape}: ${mode} at ${now}`);
                 const rtl = i18n.isRtl(language);

@@ -1,236 +1,137 @@
-import { getPrayerTimeParts, formatPrayerTime } from "../../utils/time-format";
-import { getHighlightedPrayer } from "../../utils/prayer-highlight";
-import { createWidget, deleteWidget, widget, event } from "@zos/ui";
+import { createWidget, deleteWidget, widget, event, prop } from "@zos/ui";
 import { Time } from "@zos/sensor";
 import { push } from "@zos/router";
 import { localStorage } from "@zos/storage";
 import { log as Logger } from "@zos/utils";
-import { formatNextPrayer, getPrayerLabel, localizeDigits, refreshAppLanguage, isRtl, t } from "../../utils/i18n";
-import { getStoredPrayerWindow } from "../../utils/prayer-cache";
+import { getPrayerTimeParts, getTimeFormat } from "../../utils/time-format";
+import { getHighlightedPrayer, getNextPrayerInfo } from "../../utils/prayer-highlight";
+import { formatNextPrayer, getPrayerLabel, refreshAppLanguage, isRtl } from "../../utils/display-i18n";
+import { getWidgetSetupText } from "../../utils/widget-setup-text";
+import { getStoredPrayerWindow, PRAYER_KEYS } from "../../utils/prayer-cache";
+import { createGridTextPainter, drawRoundedCell } from "../../utils/prayer-grid-canvas";
 import {
-    DEVICE_WIDTH,
-    DEVICE_HEIGHT,
-    NEXT_SUMMARY_STYLE,
-    NEXT_SUMMARY_URGENT_COLOR,
-    GRID_START_Y,
-    GRID_START_X,
-    GRID_COL_GAP,
-    GRID_ROW_GAP,
-    GRID_CELL_W,
-    GRID_CELL_H,
-    getPrayerCellBgStyle,
-    getPrayerLabelStyle,
-    getPrayerTimeStyle,
-    getPrayerPeriodStyle,
-    NO_DATA_STYLE,
+    DEVICE_WIDTH, DEVICE_HEIGHT,
+    NEXT_SUMMARY_STYLE, NEXT_SUMMARY_URGENT_COLOR, NO_DATA_STYLE,
+    GRID_START_X, GRID_START_Y, GRID_COL_GAP, GRID_ROW_GAP, GRID_CELL_W, GRID_CELL_H,
+    getPrayerCellBgStyle, getPrayerLabelStyle, getPrayerTimeStyle, getPrayerPeriodStyle,
 } from "zosLoader:./index.[pf].layout.js";
 
 const logger = Logger.getLogger("prayer-widget");
+const GRID_BOUNDS = {
+    x: GRID_START_X, y: GRID_START_Y,
+    w: 2 * GRID_CELL_W + GRID_COL_GAP, h: 3 * GRID_CELL_H + 2 * GRID_ROW_GAP,
+};
 
-const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
-const NEXT_EVENT_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+function openHome() {
+    push({ url: "page/gt/home/index.page" });
+}
+
+function createTappable(type, options) {
+    const item = createWidget(type, options);
+    item.addEventListener(event.SELECT, openHome);
+    return item;
+}
 
 SecondaryWidget({
-    state: {
-        location: null,
-        prayerData: null,
-        tomorrowData: null,
-        uiWidgets: [],
-    },
-
-    onInit() {
-        logger.debug("prayer widget onInit");
-    },
+    state: { gridWidgets: [] },
 
     build() {
-        try {
-            logger.debug("prayer widget build");
-
-            refreshAppLanguage();
-            this.loadData();
-
-            if (!this.state.prayerData) {
-                this.renderNoData();
-                return;
-            }
-
-            this.renderWidget();
-        } catch (e) {
-            logger.error("Widget build error: " + e.message);
-        }
+        this.refresh();
     },
 
     onResume() {
-        logger.debug("prayer widget onResume");
-        try {
-            this.clearUI();
-            refreshAppLanguage();
-            this.loadData();
+        this.refresh();
+    },
 
-            if (!this.state.prayerData) {
-                this.renderNoData();
+    refresh() {
+        try {
+            const language = refreshAppLanguage();
+            const clock = new Time();
+            const days = getStoredPrayerWindow(localStorage, clock);
+            const state = this.state;
+            if (!state.background) {
+                state.background = createTappable(widget.FILL_RECT, {
+                    x: 0, y: 0, w: DEVICE_WIDTH, h: DEVICE_HEIGHT, color: 0, alpha: 0,
+                });
+            }
+            if (!days) {
+                this.clearGrid();
+                this.updateSummary(getWidgetSetupText(language, true), NO_DATA_STYLE);
                 return;
             }
 
-            this.renderWidget();
+            const now = clock.getHours() * 60 + clock.getMinutes();
+            const next = getNextPrayerInfo(days, now);
+            const summary = formatNextPrayer(getPrayerLabel(next.key, language), next.remainingMinutes, language);
+            this.updateSummary(summary, NEXT_SUMMARY_STYLE,
+                next.remainingMinutes <= 60 ? NEXT_SUMMARY_URGENT_COLOR : NEXT_SUMMARY_STYLE.color);
+
+            const timings = days.today.timings;
+            const activeKey = getHighlightedPrayer(timings, now);
+            const format = getTimeFormat();
+            const gridKey = [language, format, activeKey, ...PRAYER_KEYS.map(key => timings[key])].join("|");
+            if (state.gridKey !== gridKey) {
+                this.clearGrid();
+                this.renderGrid(timings, activeKey, format, language);
+                state.gridKey = gridKey;
+            }
         } catch (e) {
-            logger.error("Widget onResume error: " + e.message);
+            logger.error("Widget refresh error: " + e.message);
         }
     },
 
-    onPause() {
-        logger.debug("prayer widget onPause");
+    updateSummary(text, style, color = style.color) {
+        const state = this.state;
+        if (state.summaryText === text && state.summaryColor === color && state.summaryStyle === style) return;
+        if (!state.summary) {
+            state.summary = createTappable(widget.TEXT, { ...style, text, color });
+        } else {
+            state.summary.setProperty(prop.MORE, state.summaryStyle === style ? { text, color } : { ...style, text, color });
+        }
+        state.summaryText = text;
+        state.summaryColor = color;
+        state.summaryStyle = style;
+    },
+
+    renderGrid(timings, activeKey, format, language) {
+        const addWidget = (type, options) => {
+            const item = createTappable(type, options);
+            this.state.gridWidgets.push(item);
+            return item;
+        };
+        const canvas = widget.CANVAS == null ? null : addWidget(widget.CANVAS, GRID_BOUNDS);
+        const nativeText = (style, text) => addWidget(widget.TEXT, { ...style, text });
+        const drawText = canvas ? createGridTextPainter(canvas, this.state, GRID_BOUNDS) : nativeText;
+        const rtl = isRtl(language);
+        // The native text widget joins Arabic-script letters in labels and AM/PM.
+        const drawLabel = rtl ? nativeText : drawText;
+
+        for (let i = 0; i < PRAYER_KEYS.length; i++) {
+            const key = PRAYER_KEYS[i];
+            const active = key === activeKey;
+            const col = rtl ? 1 - i % 2 : i % 2;
+            const x = GRID_START_X + col * (GRID_CELL_W + GRID_COL_GAP);
+            const y = GRID_START_Y + Math.floor(i / 2) * (GRID_CELL_H + GRID_ROW_GAP);
+            const background = getPrayerCellBgStyle(x, y, active);
+            if (canvas) drawRoundedCell(canvas, background, GRID_BOUNDS);
+            else addWidget(widget.FILL_RECT, background);
+            const { time, period } = getPrayerTimeParts(timings[key], format, language);
+            drawLabel(getPrayerLabelStyle(x, y, active), getPrayerLabel(key, language));
+            drawText(getPrayerTimeStyle(x, y, active, format === "12"), time);
+            if (period) drawLabel(getPrayerPeriodStyle(x, y, active), period);
+        }
+    },
+
+    clearGrid() {
+        for (const item of this.state.gridWidgets) deleteWidget(item);
+        this.state.gridWidgets.length = 0;
+        this.state.gridKey = null;
     },
 
     onDestroy() {
-        this.clearUI();
-        logger.debug("prayer widget onDestroy");
-    },
-
-    trackWidget(w) {
-        this.state.uiWidgets.push(w);
-        w.addEventListener(event.SELECT, () => {
-            push({ url: "page/gt/home/index.page" });
-        });
-        return w;
-    },
-
-    clearUI() {
-        for (const w of this.state.uiWidgets) {
-            deleteWidget(w);
-        }
-        this.state.uiWidgets = [];
-    },
-
-    loadData() {
-        try {
-            this.state.location = null;
-            this.state.prayerData = null;
-            this.state.tomorrowData = null;
-
-            const storedLoc = localStorage.getItem("location");
-            if (storedLoc) {
-                this.state.location = JSON.parse(storedLoc);
-            }
-
-            const prayerWindow = getStoredPrayerWindow(localStorage, new Time());
-            if (prayerWindow) {
-                this.state.prayerData = prayerWindow.today;
-                this.state.tomorrowData = prayerWindow.tomorrow;
-            }
-        } catch (e) {
-            logger.error("Widget loadData error: " + e.message);
-        }
-    },
-
-    renderNoData() {
-        const bg = this.trackWidget(createWidget(widget.FILL_RECT, {
-            x: 0,
-            y: 0,
-            w: DEVICE_WIDTH,
-            h: DEVICE_HEIGHT,
-            color: 0x000000,
-            alpha: 0,
-        }));
-
-        this.trackWidget(createWidget(widget.TEXT, {
-            ...NO_DATA_STYLE,
-            text: t("tapSetupPrayerTimesTwoLine"),
-        }));
-    },
-
-    renderWidget() {
-        const data = this.state.prayerData;
-
-        // Tappable background to open app
-        this.trackWidget(createWidget(widget.FILL_RECT, {
-            x: 0,
-            y: 0,
-            w: DEVICE_WIDTH,
-            h: DEVICE_HEIGHT,
-            color: 0x000000,
-            alpha: 0,
-        }));
-
-        const nextInfo = this.getNextPrayerInfo(data, this.state.tomorrowData);
-        if (nextInfo) {
-            this.trackWidget(createWidget(widget.TEXT, {
-                ...NEXT_SUMMARY_STYLE,
-                color: nextInfo.remainingMinutes <= 60
-                    ? NEXT_SUMMARY_URGENT_COLOR
-                    : NEXT_SUMMARY_STYLE.color,
-                text: formatNextPrayer(getPrayerLabel(nextInfo.key), nextInfo.remainingMinutes),
-            }));
-        }
-
-        // ── Prayer grid ──
-        const currentIndex = this.getCurrentPrayerIndex(data);
-        const rtl = isRtl();
-        for (let i = 0; i < PRAYER_KEYS.length; i++) {
-            const row = Math.floor(i / 2);
-            const col = rtl ? 1 - (i % 2) : i % 2;
-            const x = GRID_START_X + col * (GRID_CELL_W + GRID_COL_GAP);
-            const y = GRID_START_Y + row * (GRID_CELL_H + GRID_ROW_GAP);
-            const isActive = i === currentIndex;
-            this.trackWidget(createWidget(widget.FILL_RECT, getPrayerCellBgStyle(x, y, isActive)));
-            this.trackWidget(createWidget(widget.TEXT, {
-                ...getPrayerLabelStyle(x, y, isActive),
-                text: getPrayerLabel(PRAYER_KEYS[i]),
-            }));
-            this.trackWidget(createWidget(widget.TEXT, {
-                ...getPrayerTimeStyle(x, y, isActive),
-                text: getPrayerTimeParts(data.timings[PRAYER_KEYS[i]]).time,
-            }));
-        const period = getPrayerTimeParts(data.timings[PRAYER_KEYS[i]]).period;
-        if (period) {
-            this.trackWidget(createWidget(widget.TEXT, {
-                ...getPrayerPeriodStyle(x, y, isActive),
-                text: period,
-            }));
-        }
-        }
-    },
-
-    getNextPrayerInfo(todayData, tomorrowData) {
-        const time = new Time();
-        const nowMinutes = time.getHours() * 60 + time.getMinutes();
-
-        for (const key of NEXT_EVENT_KEYS) {
-            const prayerMinutes = this.timeToMinutes(todayData.timings[key]);
-            if (nowMinutes < prayerMinutes) {
-                return {
-                    key,
-                    remainingMinutes: prayerMinutes - nowMinutes,
-                };
-            }
-        }
-
-        const tomorrowFajr = tomorrowData && tomorrowData.timings
-            ? this.timeToMinutes(tomorrowData.timings["Fajr"])
-            : this.timeToMinutes(todayData.timings["Fajr"]);
-
-        return {
-            key: "Fajr",
-            remainingMinutes: 24 * 60 - nowMinutes + tomorrowFajr,
-        };
-    },
-
-    formatTime(timeStr) {
-        return formatPrayerTime(timeStr);
-    },
-
-    timeToMinutes(timeStr) {
-        const t = String(timeStr || "");
-        const parts = t.split(":");
-        return parseInt(parts[0]) * 60 + parseInt(parts[1]);
-    },
-
-    getCurrentPrayerIndex(todayData) {
-        const time = new Time();
-        const nowMinutes = time.getHours() * 60 + time.getMinutes();
-
-        const activeKey = getHighlightedPrayer(todayData.timings, nowMinutes);
-
-        return PRAYER_KEYS.indexOf(activeKey);
+        this.clearGrid();
+        if (this.state.summary) deleteWidget(this.state.summary);
+        if (this.state.background) deleteWidget(this.state.background);
+        this.state = { gridWidgets: [] };
     },
 });

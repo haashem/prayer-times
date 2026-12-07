@@ -263,10 +263,13 @@ export function getPrayerWindow(cache, time) {
     return { today, tomorrow };
 }
 
-export function getStoredPrayerWindow(storage, time) {
+export function getStoredPrayerMonth(storage) {
     if (!storage || !storage.getItem) return null;
-    const cache = parseStoredJson(storage.getItem(PRAYER_CACHE_KEY));
-    return getPrayerWindow(cache, time);
+    return parseStoredJson(storage.getItem(PRAYER_CACHE_KEY));
+}
+
+export function getStoredPrayerWindow(storage, time) {
+    return getPrayerWindow(getStoredPrayerMonth(storage), time);
 }
 
 function getPrayerDateTime(day, prayerKey) {

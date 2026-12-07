@@ -1,4 +1,3 @@
-import { getTimeFormat } from "../../utils/time-format";
 import { align, text_style } from "@zos/ui";
 import { getDeviceInfo } from "@zos/device";
 import { px } from "@zos/utils";
@@ -143,8 +142,7 @@ export function getPrayerLabelStyle(x, y, isActive) {
     };
 }
 
-export function getPrayerTimeStyle(x, y, isActive) {
-    const twelveHour = getTimeFormat() === "12";
+export function getPrayerTimeStyle(x, y, isActive, twelveHour) {
     return {
         x,
         y: y + GRID_CELL_H / 2,
@@ -160,7 +158,7 @@ export function getPrayerTimeStyle(x, y, isActive) {
 
 export function getPrayerPeriodStyle(x, y, isActive) {
     return {
-        ...getPrayerTimeStyle(x, y, isActive),
+        ...getPrayerTimeStyle(x, y, isActive, true),
         x: x + GRID_CELL_W * 0.70 + px(4),
         w: GRID_CELL_W * 0.30 - px(4),
         text_size: px(18),

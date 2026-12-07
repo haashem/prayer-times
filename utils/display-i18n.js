@@ -373,9 +373,9 @@ export function formatNextPrayer(label, remainingMinutes, language = getAppLangu
     return "";
 }
 
-export function formatHijriDate(hijri, language = getAppLanguage()) {
+export function formatHijriDate(hijri, language = getAppLanguage(), monthCache) {
     if (!hijri) return "";
-    hijri = getDisplayHijriDate(hijri);
+    hijri = getDisplayHijriDate(hijri, monthCache);
     if (!hijri) return t("hijriDateUnavailable", language);
     const normalized = normalizeLanguage(language);
     const parts = getHijriDateParts(hijri);

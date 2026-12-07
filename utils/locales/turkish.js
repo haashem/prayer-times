@@ -89,6 +89,4 @@ export const details = {
     helpIntro: "Bu uygulama konumunuzu algılar ve yerel namaz vakitlerini getirir.\n\nEn iyi sonuçlar için:\n• Wi-Fi'a bağlanın\n• VPN bağlantısını kesin\n• iPhone'da iCloud Özel Geçiş'i kapatın",
     helpCalculation: "Namaz vakitleri Ayarlar'da seçilen yöntemle hesaplanır. Yerel resmî takvimler farklı olabilir.\n\nİkindi vakti seçilen mezhebe göredir. Şafii: gölge cismin boyuna eşit olduğunda; Hanefi: iki katına ulaştığında.",
     noPrayerData: "Namaz verisi yok",
-    tapSetupPrayerTimes: "Namaz Vakitleri'ni ayarlamak için dokunun",
-    tapSetupPrayerTimesTwoLine: "Namaz Vakitleri'ni\nayarlamak için dokunun",
 };

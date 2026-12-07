@@ -8,6 +8,7 @@ import { details as russian } from "./locales/russian";
 import { details as turkish } from "./locales/turkish";
 import { details as urdu } from "./locales/urdu";
 import { getAppLanguage, getTextLanguage, localizeDigits, t as displayText } from "./display-i18n";
+import { getWidgetSetupText } from "./widget-setup-text";
 export * from "./display-i18n";
 
 const DETAIL_TRANSLATIONS = {
@@ -74,8 +75,6 @@ const DETAIL_TRANSLATIONS = {
             "Prayer times use the calculation method chosen in Settings. Local official timetables may differ.\n\n" +
             "Asr time follows the selected school. Shafaei begins when an object's shadow equals its height; Hanafi begins at twice its height.",
         noPrayerData: "No prayer data",
-        tapSetupPrayerTimes: "Tap to set up Prayer Times",
-        tapSetupPrayerTimesTwoLine: "Tap to set up\nPrayer Times",
     },
     farsi: {
         timeFormat24: "۲۴ ساعته",
@@ -140,8 +139,6 @@ const DETAIL_TRANSLATIONS = {
             "اوقات شرعی با روش انتخاب‌شده در تنظیمات محاسبه می‌شود. تقویم رسمی محلی ممکن است متفاوت باشد.\n\n" +
             "وقت عصر بر اساس مذهب انتخاب‌شده است؛ شافعی وقتی سایه جسم برابر ارتفاع آن شود و حنفی وقتی دو برابر شود.",
         noPrayerData: "داده اوقات شرعی نیست",
-        tapSetupPrayerTimes: "برای تنظیم اوقات شرعی لمس کنید",
-        tapSetupPrayerTimesTwoLine: "برای تنظیم\nاوقات شرعی لمس کنید",
     },
     arabic: {
         timeFormat24: "24 ساعة",
@@ -206,13 +203,14 @@ const DETAIL_TRANSLATIONS = {
             "تُحسب المواقيت بالطريقة المختارة في الإعدادات. قد تختلف المواقيت الرسمية المحلية.\n\n" +
             "يتبع وقت العصر المذهب المختار؛ الشافعي عندما يصبح ظل الجسم مساوياً لطوله، والحنفي عندما يصبح ضعف طوله.",
         noPrayerData: "لا توجد بيانات للصلاة",
-        tapSetupPrayerTimes: "اضغط لإعداد مواقيت الصلاة",
-        tapSetupPrayerTimesTwoLine: "اضغط لإعداد\nمواقيت الصلاة",
     },
     indonesian, turkish, urdu, malay, bengali, french, russian,
 };
 
 export function t(key, language = getAppLanguage()) {
+    if (key === "tapSetupPrayerTimes" || key === "tapSetupPrayerTimesTwoLine") {
+        return getWidgetSetupText(language, key === "tapSetupPrayerTimesTwoLine");
+    }
     const locale = getTextLanguage(language);
     const text = PRAYER_VIBRATION_TRANSLATIONS[locale][key] ||
         ADHKAR_TRANSLATIONS[locale][key] || DETAIL_TRANSLATIONS[locale][key] ||

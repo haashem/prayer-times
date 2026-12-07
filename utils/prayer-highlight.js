@@ -1,4 +1,5 @@
 import { localStorage } from "@zos/storage";
+import { PRAYER_KEYS } from "./prayer-cache";
 import { appPreferences } from "./app-preferences";
 
 export const PRAYER_HIGHLIGHT_KEY = "prayerHighlight";
@@ -25,6 +26,16 @@ export function setPrayerHighlight(value) {
 function timeToMinutes(value) {
     const parts = String(value || "").split(":");
     return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+}
+
+export function getNextPrayerInfo({ today, tomorrow }, nowMinutes) {
+    for (const key of PRAYER_KEYS) {
+        const time = today.timings[key];
+        const remainingMinutes = timeToMinutes(time) - nowMinutes;
+        if (remainingMinutes > 0) return { key, time, remainingMinutes };
+    }
+    const time = (tomorrow && tomorrow.timings.Fajr) || today.timings.Fajr;
+    return { key: "Fajr", time, remainingMinutes: 1440 - nowMinutes + timeToMinutes(time) };
 }
 
 export function getHighlightedPrayer(timings, nowMinutes, mode = getPrayerHighlight()) {

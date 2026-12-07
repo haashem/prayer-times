@@ -15,7 +15,7 @@ import { Time } from "@zos/sensor";
 import { log as Logger } from "@zos/utils";
 import { getDeviceInfo, SCREEN_SHAPE_SQUARE } from "@zos/device";
 import { BasePage } from "@zeppos/zml/base-page";
-import { createGridCanvas, createGridTextPainter, drawHighlight } from "./canvas-grid";
+import { createGridTextPainter, drawRoundedCell } from "../../../utils/prayer-grid-canvas";
 import { createQiblaCompass } from "./qibla";
 import { refreshAppLanguage, getPrayerLabel, isRtl, t } from "../../../utils/display-i18n";
 import {
@@ -54,6 +54,11 @@ import {
 } from "zosLoader:./index.page.[pf].layout.js";
 
 const logger = Logger.getLogger("prayer-times");
+
+const GRID_BOUNDS = {
+  x: GRID_START_X, y: GRID_START_Y,
+  w: 2 * GRID_CELL_W + GRID_COL_GAP, h: 3 * GRID_CELL_H + 2 * GRID_ROW_GAP,
+};
 
 const BALANCE_DEVICE_SOURCES = [8519936, 8519937, 8519939];
 const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
@@ -389,10 +394,10 @@ Page(
     renderPrayerGrid(todayData, activePrayerIndex, timeFormat, language) {
       const container = this.state.prayerContainer;
       const rtl = isRtl(language);
-      const canvas = this.state.useCanvas ? this.trackWidget(createGridCanvas(container)) : null;
+      const canvas = this.state.useCanvas ? this.trackWidget(container.createWidget(widget.CANVAS, GRID_BOUNDS)) : null;
       const addNativeText = (style, text) => this.trackWidget(container.createWidget(widget.TEXT, { ...style, text }));
       const addText = canvas
-        ? createGridTextPainter(canvas, getAppCache() || this.state)
+        ? createGridTextPainter(canvas, getAppCache() || this.state, GRID_BOUNDS)
         : addNativeText;
       // Use native text shaping for Arabic, Farsi and Urdu labels on Balance.
       const addLabel = rtl ? addNativeText : addText;
@@ -407,7 +412,7 @@ Page(
         const { time, period } = getPrayerTimeParts(todayData.timings[key], timeFormat, language);
         if (isActive) {
           const style = getHighlightedCellStyle(x, y);
-          if (canvas) drawHighlight(canvas, style);
+          if (canvas) drawRoundedCell(canvas, style, GRID_BOUNDS);
           else this.trackWidget(container.createWidget(widget.FILL_RECT, style));
         }
         addLabel(getPrayerLabelStyle(x, y, isActive), getPrayerLabel(key, language));

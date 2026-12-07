@@ -1,26 +1,19 @@
-import { formatPrayerTime } from "../../utils/time-format";
-import { createWidget, deleteWidget, widget, event, setAppWidgetSize, getAppWidgetSize } from "@zos/ui";
+import { createWidget, deleteWidget, widget, event, prop, setAppWidgetSize, getAppWidgetSize } from "@zos/ui";
 import { Time } from "@zos/sensor";
 import { push } from "@zos/router";
 import { localStorage } from "@zos/storage";
 import { log as Logger } from "@zos/utils";
-import { formatHijriDate, formatRelativeRemaining, getPrayerLabel, localizeDigits, refreshAppLanguage, t } from "../../utils/i18n";
-import { getStoredPrayerWindow } from "../../utils/prayer-cache";
+import { formatPrayerTime } from "../../utils/time-format";
+import { formatHijriDate, formatRelativeRemaining, getPrayerLabel, refreshAppLanguage } from "../../utils/display-i18n";
+import { getWidgetSetupText } from "../../utils/widget-setup-text";
+import { getPrayerWindow, getStoredPrayerMonth } from "../../utils/prayer-cache";
+import { getNextPrayerInfo } from "../../utils/prayer-highlight";
 import {
-    CARD_HEIGHT,
-    MARGIN,
-    ICON_SIZE,
-    ICON_Y,
-    TEXT_OFFSET,
-    REMAINING_STYLE,
-    PRAYER_STYLE,
-    HIJRI_STYLE,
-    NO_DATA_STYLE,
+    CARD_HEIGHT, MARGIN, ICON_SIZE, ICON_Y, TEXT_OFFSET,
+    REMAINING_STYLE, PRAYER_STYLE, HIJRI_STYLE, NO_DATA_STYLE,
 } from "zosLoader:./index.[pf].layout.js";
 
 const logger = Logger.getLogger("prayer-card");
-
-const PRAYER_KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
 const PRAYER_ICONS = {
     Fajr: "image/ic_fajr_80px.png",
@@ -31,182 +24,84 @@ const PRAYER_ICONS = {
     Isha: "image/ic_isha_80px.png",
 };
 
-AppWidget({
-    state: {
-        prayerData: null,
-        tomorrowData: null,
-        cardW: 0,
-        cardX: 0,
-        uiWidgets: [],
-    },
+function openHome() {
+    push({ url: "page/gt/home/index.page" });
+}
 
-    onInit() {
-        logger.debug("prayer card onInit");
-    },
+AppWidget({
+    state: { fields: {} },
 
     build() {
-        try {
-            setAppWidgetSize({ h: CARD_HEIGHT });
-            const cardSize = getAppWidgetSize();
-            this.state.cardW = cardSize.w;
-            this.state.cardX = cardSize.margin;
-            this.loadData();
-            if (!this.state.prayerData) {
-                this.renderNoData();
-                return;
-            }
-            this.renderCard();
-        } catch (e) {
-            logger.error("Card build error: " + e.message);
-        }
+        setAppWidgetSize({ h: CARD_HEIGHT });
+        this.refresh();
     },
 
     onResume() {
+        this.refresh();
+    },
+
+    refresh() {
         try {
-            this.clearUI();
-            refreshAppLanguage();
-            setAppWidgetSize({ h: CARD_HEIGHT });
-            const cardSize = getAppWidgetSize();
-            this.state.cardW = cardSize.w;
-            this.state.cardX = cardSize.margin;
-            this.loadData();
-            if (!this.state.prayerData) {
-                this.renderNoData();
+            const language = refreshAppLanguage();
+            const clock = new Time();
+            const month = getStoredPrayerMonth(localStorage);
+            const days = getPrayerWindow(month, clock);
+            const { w, margin } = getAppWidgetSize();
+            const state = this.state;
+            if (state.width !== w || state.margin !== margin || state.hasData !== !!days) {
+                this.clearFields();
+                state.width = w;
+                state.margin = margin;
+                state.hasData = !!days;
+            }
+
+            const x = margin + MARGIN;
+            if (!days) {
+                this.setField("setup", widget.TEXT, { ...NO_DATA_STYLE, x, w: w - MARGIN },
+                    "text", getWidgetSetupText(language, false));
                 return;
             }
-            this.renderCard();
+
+            const next = getNextPrayerInfo(days, clock.getHours() * 60 + clock.getMinutes());
+            const column = { x: x + TEXT_OFFSET, w: w - MARGIN - TEXT_OFFSET };
+            this.setField("icon", widget.IMG, { x, y: ICON_Y, w: ICON_SIZE, h: ICON_SIZE }, "src", PRAYER_ICONS[next.key]);
+            this.setField("countdown", widget.TEXT, { ...REMAINING_STYLE, ...column },
+                "text", formatRelativeRemaining(next.remainingMinutes, language));
+            const time = formatPrayerTime(next.time, undefined, language);
+            this.setField("prayer", widget.TEXT, { ...PRAYER_STYLE, ...column },
+                "text", getPrayerLabel(next.key, language) + " " + time);
+            this.setField("hijri", widget.TEXT, { ...HIJRI_STYLE, ...column },
+                "text", formatHijriDate(days.today.date.hijri, language, month));
         } catch (e) {
-            logger.error("Card onResume error: " + e.message);
+            logger.error("Card refresh error: " + e.message);
         }
     },
 
-    onPause() { },
+    setField(name, type, style, property, value) {
+        const fields = this.state.fields;
+        const field = fields[name];
+        if (!value) {
+            if (field) {
+                deleteWidget(field.item);
+                delete fields[name];
+            }
+        } else if (!field) {
+            const item = createWidget(type, { ...style, [property]: value });
+            item.addEventListener(event.SELECT, openHome);
+            fields[name] = { item, value };
+        } else if (field.value !== value) {
+            field.item.setProperty(prop.MORE, { [property]: value });
+            field.value = value;
+        }
+    },
+
+    clearFields() {
+        const fields = this.state.fields;
+        for (const name in fields) deleteWidget(fields[name].item);
+        this.state.fields = {};
+    },
 
     onDestroy() {
-        this.clearUI();
-    },
-
-    trackWidget(w) {
-        this.state.uiWidgets.push(w);
-        w.addEventListener(event.SELECT, () => {
-            push({ url: "page/gt/home/index.page" });
-        });
-        return w;
-    },
-
-    clearUI() {
-        for (const w of this.state.uiWidgets) {
-            deleteWidget(w);
-        }
-        this.state.uiWidgets = [];
-    },
-
-    loadData() {
-        try {
-            this.state.prayerData = null;
-            this.state.tomorrowData = null;
-
-            const prayerWindow = getStoredPrayerWindow(localStorage, new Time());
-            if (!prayerWindow) return;
-
-            this.state.prayerData = prayerWindow.today;
-            this.state.tomorrowData = prayerWindow.tomorrow;
-        } catch (e) {
-            logger.error("loadData error: " + e.message);
-        }
-    },
-
-    renderNoData() {
-        this.trackWidget(createWidget(widget.TEXT, {
-            ...NO_DATA_STYLE,
-            x: this.state.cardX + MARGIN,
-            w: this.state.cardW - MARGIN,
-            text: t("tapSetupPrayerTimes"),
-        }));
-    },
-
-    renderCard() {
-        const data = this.state.prayerData;
-        const nextInfo = this.getNextPrayerInfo(data, this.state.tomorrowData);
-
-        // Icon (left side)
-        const iconX = this.state.cardX + MARGIN;
-        this.trackWidget(createWidget(widget.IMG, {
-            x: iconX,
-            y: ICON_Y,
-            w: ICON_SIZE,
-            h: ICON_SIZE,
-            src: PRAYER_ICONS[nextInfo.key],
-        }));
-
-        // Text column (right of icon)
-        const textX = this.state.cardX + MARGIN + TEXT_OFFSET;
-        const textW = this.state.cardW - MARGIN - TEXT_OFFSET;
-
-        this.trackWidget(createWidget(widget.TEXT, {
-            ...REMAINING_STYLE,
-            x: textX,
-            w: textW,
-            text: formatRelativeRemaining(nextInfo.remainingMinutes),
-        }));
-
-        const prayerTime = this.formatTime(data.timings[nextInfo.key]);
-        this.trackWidget(createWidget(widget.TEXT, {
-            ...PRAYER_STYLE,
-            x: textX,
-            w: textW,
-            text: `${getPrayerLabel(nextInfo.key)} ${localizeDigits(prayerTime)}`,
-        }));
-
-        const hijriText = this.getHijriText(data);
-        if (hijriText) {
-            this.trackWidget(createWidget(widget.TEXT, {
-                ...HIJRI_STYLE,
-                x: textX,
-                w: textW,
-                text: hijriText,
-            }));
-        }
-    },
-
-    getNextPrayerInfo(todayData, tomorrowData) {
-        const time = new Time();
-        const nowMinutes = time.getHours() * 60 + time.getMinutes();
-
-        for (const key of PRAYER_KEYS) {
-            const prayerMinutes = this.timeToMinutes(todayData.timings[key]);
-            if (nowMinutes < prayerMinutes) {
-                return { key, remainingMinutes: prayerMinutes - nowMinutes };
-            }
-        }
-
-        // All prayers passed — next is tomorrow's Fajr
-        const tomorrowFajr = tomorrowData && tomorrowData.timings
-            ? this.timeToMinutes(tomorrowData.timings["Fajr"])
-            : this.timeToMinutes(todayData.timings["Fajr"]);
-
-        return {
-            key: "Fajr",
-            remainingMinutes: 24 * 60 - nowMinutes + tomorrowFajr,
-        };
-    },
-
-    getHijriText(data) {
-        try {
-            const hijri = data && data.date && data.date.hijri;
-            return formatHijriDate(hijri);
-        } catch (e) {
-            return "";
-        }
-    },
-
-    formatTime(timeStr) {
-        return formatPrayerTime(timeStr);
-    },
-
-    timeToMinutes(timeStr) {
-        const t = String(timeStr || "");
-        const parts = t.split(":");
-        return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+        this.clearFields();
     },
 });

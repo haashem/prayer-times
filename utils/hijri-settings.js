@@ -1,5 +1,5 @@
 import { localStorage } from "@zos/storage";
-import { PRAYER_CACHE_KEY, getAdjustedHijriDate } from "./prayer-cache";
+import { getStoredPrayerMonth, getAdjustedHijriDate } from "./prayer-cache";
 
 export const HIJRI_ADJUSTMENT_KEY = "hijriDateAdjustment";
 
@@ -22,13 +22,12 @@ export function setHijriAdjustment(value) {
     return adjustment;
 }
 
-export function getDisplayHijriDate(hijri) {
+export function getDisplayHijriDate(hijri, monthCache) {
     if (!hijri) return hijri;
     const adjustment = getHijriAdjustment();
     try {
         if (adjustment === 0) return hijri;
-        const stored = localStorage.getItem(PRAYER_CACHE_KEY);
-        const cache = typeof stored === "string" ? JSON.parse(stored) : stored;
+        const cache = monthCache === undefined ? getStoredPrayerMonth(localStorage) : monthCache;
         return getAdjustedHijriDate(cache, hijri, adjustment);
     } catch (e) {
         return null;

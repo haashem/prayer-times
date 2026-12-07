@@ -1,18 +1,8 @@
-import { align, getTextLayout, widget } from "@zos/ui";
-import {
-  GRID_START_X, GRID_START_Y, GRID_CELL_W, GRID_CELL_H, GRID_COL_GAP, GRID_ROW_GAP,
-} from "zosLoader:./index.page.[pf].layout.js";
+import { align, getTextLayout } from "@zos/ui";
 
-export function createGridCanvas(container) {
-  return container.createWidget(widget.CANVAS, {
-    x: GRID_START_X, y: GRID_START_Y,
-    w: 2 * GRID_CELL_W + GRID_COL_GAP, h: 3 * GRID_CELL_H + 2 * GRID_ROW_GAP,
-  });
-}
-
-export function drawHighlight(canvas, style) {
-  const x = Math.round(style.x - GRID_START_X);
-  const y = Math.round(style.y - GRID_START_Y);
+export function drawRoundedCell(canvas, style, bounds) {
+  const x = Math.round(style.x - bounds.x);
+  const y = Math.round(style.y - bounds.y);
   const right = Math.round(x + style.w) - 1;
   const bottom = Math.round(y + style.h) - 1;
   const { radius, color } = style;
@@ -25,7 +15,7 @@ export function drawHighlight(canvas, style) {
   }
 }
 
-export function createGridTextPainter(canvas, cache) {
+export function createGridTextPainter(canvas, cache, bounds) {
   const previous = cache.canvasTextLayouts || {};
   const current = {};
   cache.canvasTextLayouts = current;
@@ -37,11 +27,11 @@ export function createGridTextPainter(canvas, cache) {
     });
     current[key] = layout;
     const space = style.w - layout.width;
-    let x = style.x - GRID_START_X;
+    let x = style.x - bounds.x;
     if (style.align_h === align.CENTER_H) x += space / 2;
     else if (style.align_h === align.RIGHT) x += space;
     canvas.drawText({
-      x: Math.round(x), y: Math.round(style.y - GRID_START_Y + (style.h - layout.height) / 2),
+      x: Math.round(x), y: Math.round(style.y - bounds.y + (style.h - layout.height) / 2),
       text: layout.result === 1 ? layout.text : text,
       text_size: style.text_size, color: style.color,
     });

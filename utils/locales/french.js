@@ -89,6 +89,4 @@ export const details = {
     helpIntro: "Cette application détecte votre position et récupère les heures de prière locales.\n\nPour de meilleurs résultats :\n• Connectez-vous au Wi-Fi\n• Déconnectez le VPN\n• Désactivez Relais privé iCloud sur iPhone",
     helpCalculation: "Les horaires utilisent la méthode choisie dans Réglages. Les horaires officiels locaux peuvent différer.\n\nAsr suit l'école choisie. Chaféite : l'ombre égale la hauteur de l'objet ; hanafite : elle en atteint le double.",
     noPrayerData: "Aucun horaire de prière",
-    tapSetupPrayerTimes: "Touchez pour configurer Heures de Prière",
-    tapSetupPrayerTimesTwoLine: "Touchez pour configurer\nHeures de Prière",
 };

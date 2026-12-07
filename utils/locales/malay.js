@@ -89,6 +89,4 @@ export const details = {
     helpIntro: "Aplikasi ini mengesan lokasi dan mendapatkan waktu solat tempatan.\n\nUntuk hasil terbaik:\n• Sambung ke Wi-Fi\n• Putuskan VPN\n• Matikan iCloud Private Relay pada iPhone",
     helpCalculation: "Waktu solat menggunakan kaedah yang dipilih dalam Tetapan. Jadual rasmi tempatan mungkin berbeza.\n\nWaktu Asar mengikut mazhab pilihan. Syafii: bayang sama panjang dengan objek; Hanafi: dua kali panjang objek.",
     noPrayerData: "Tiada data solat",
-    tapSetupPrayerTimes: "Ketik untuk menetapkan Waktu Solat",
-    tapSetupPrayerTimesTwoLine: "Ketik untuk menetapkan\nWaktu Solat",
 };
