@@ -76,6 +76,7 @@ Page(
       renderedUI: null,
       // Page groups
       prayerContainer: null,
+      qiblaContainer: null,
       // Qibla compass module
       qibla: null,
       qiblaVisible: false,
@@ -109,9 +110,13 @@ Page(
         h: DEVICE_HEIGHT,
       });
 
-      createWidget(widget.PAGE_SCROLLBAR);
-
+      // Give the page a drawable extent of two screens even before the
+      // compass is built. An empty GROUP alone didn't expose it on Balance.
+      const qiblaBounds = { x: 0, y: DEVICE_HEIGHT, w: DEVICE_WIDTH, h: DEVICE_HEIGHT };
+      createWidget(widget.FILL_RECT, { ...qiblaBounds, color: COLORS.background });
+      this.state.qiblaContainer = createWidget(widget.GROUP, qiblaBounds);
       this.restorePrayerTimes();
+      createWidget(widget.PAGE_SCROLLBAR);
     },
 
     restorePrayerTimes() {
@@ -168,10 +173,7 @@ Page(
     updateQibla() {
       if (!this.state.qiblaVisible) return;
       if (!this.state.qibla) {
-        const container = createWidget(widget.GROUP, {
-          x: 0, y: DEVICE_HEIGHT, w: DEVICE_WIDTH, h: DEVICE_HEIGHT,
-        });
-        this.state.qibla = createQiblaCompass(container);
+        this.state.qibla = createQiblaCompass(this.state.qiblaContainer);
       }
       this.state.qibla.build(this.state.location);
       this.state.qibla.startCompass();
@@ -495,6 +497,7 @@ Page(
       }
       this.state.qiblaVisible = false;
       this.state.prayerContainer = null;
+      this.state.qiblaContainer = null;
       // The router owns the outgoing widget tree until the transition finishes.
       this.state.loadingWidget = null;
       this.state.uiWidgets = [];

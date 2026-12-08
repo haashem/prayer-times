@@ -176,7 +176,11 @@ for (const shape of ['r', 's']) {
         assert.ok(watch.screen.includes('Fajr'));
         assert.ok(watch.screen.includes('6:00'));
         assert.equal(watch.scene.some(w => w.src === 'image/compass_ring.png'), false);
-        assert.equal(watch.scene.filter(w => w.type === 'GROUP').length, 1);
+        const scene = watch.scene;
+        const pane = scene.find(w => w.type === 'GROUP');
+        assert.ok(scene.some(w => w.type === 'FILL_RECT' &&
+            w.x === 0 && w.y === pane.h && w.w === pane.w && w.h === pane.h));
+        assert.equal(scene.at(-1).type, 'PAGE_SCROLLBAR');
         assert.equal(reads.filter(key => key === 'prayerTimeFormat').length, 1);
         assert.equal(reads.filter(key => key === 'prayerAppliedCalculationV1').length, 1);
         assert.equal(reads.includes('adhkarSettingsV1'), false);
