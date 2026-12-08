@@ -176,6 +176,7 @@ for (const shape of ['r', 's']) {
         assert.ok(watch.screen.includes('Fajr'));
         assert.ok(watch.screen.includes('6:00'));
         assert.equal(watch.scene.some(w => w.src === 'image/compass_ring.png'), false);
+        assert.equal(watch.scene.filter(w => w.type === 'GROUP').length, 1);
         assert.equal(reads.filter(key => key === 'prayerTimeFormat').length, 1);
         assert.equal(reads.filter(key => key === 'prayerAppliedCalculationV1').length, 1);
         assert.equal(reads.includes('adhkarSettingsV1'), false);
@@ -193,6 +194,7 @@ for (const shape of ['r', 's']) {
         assert.equal(watch.activeCompassCount, 0);
         watch.swipeToPage(1);
         assert.equal(watch.scene.filter(w => w.src === 'image/compass_ring.png').length, 1);
+        assert.equal(watch.scene.filter(w => w.type === 'GROUP').length, 2);
         await watch.back();
         assert.equal(watch.activeCompassCount, 0);
     });

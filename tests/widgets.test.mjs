@@ -59,24 +59,54 @@ for (const shape of ['r', 's']) {
         assert.equal(watch.scene.length, 4);
         const first = watch.scene;
         watch.resumeWidget();
+        await watch.elapse(300);
         assert.deepEqual(watch.scene, first);
         await watch.advanceTo(at('2026-11-16', '00:01'));
         watch.resumeWidget();
+        await watch.elapse(300);
         assert.ok(watch.screen.includes('in 6h 11m'));
         assert.equal(watch.widgetDeleteCount, 0);
         await watch.advanceTo(at('2026-11-16', '06:12'));
         storage.set('prayerTimeFormat', '12');
         watch.resumeWidget();
+        await watch.elapse(300);
         assert.ok(watch.screen.includes('Sunrise 7:00 AM'));
         assert.ok(watch.scene.some(w => w.src === 'image/ic_sunrise_80px.png'));
         assert.equal(watch.widgetDeleteCount, 0);
         storage.delete('prayerMonth');
         watch.resumeWidget();
+        await watch.elapse(300);
         assert.deepEqual(watch.screen, ['Tap to set up Prayer Times']);
         await watch.providePrayerTimes({});
         storage.set('appLanguage', 'farsi');
         watch.resumeWidget();
+        await watch.elapse(300);
         await watch.tap(watch.screen[1]);
         assert.equal(watch.route, 'page/gt/home/index.page');
     });
 }
+
+test('scrolling past the shortcut card uses its existing content and skips storage reads', async () => {
+    const reads = [];
+    const storage = new class extends Map {
+        get(key) { reads.push(key); return super.get(key); }
+    }();
+    const device = { now: at('2026-11-15', '10:00'), storage, alarms: new Map(), nextAlarmId: 1 };
+    const watch = await createWatch({ device });
+    await watch.providePrayerTimes({});
+    await watch.openShortcutCard();
+    const initial = watch.screen;
+    await watch.elapse(60_000);
+    reads.length = 0;
+    watch.resumeWidget();
+    assert.deepEqual(watch.screen, initial);
+    assert.deepEqual(reads, []);
+    await watch.elapse(100);
+    watch.pauseWidget();
+    await watch.elapse(500);
+    assert.deepEqual(reads, []);
+    watch.resumeWidget();
+    await watch.elapse(300);
+    assert.ok(watch.screen.includes('in 1h 59m'));
+    assert.equal(reads.filter(key => key === 'prayerMonth').length, 1);
+});

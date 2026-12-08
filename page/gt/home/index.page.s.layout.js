@@ -2,7 +2,7 @@ import { align, text_style } from "@zos/ui";
 import { getDeviceInfo } from "@zos/device";
 import { px } from "@zos/utils";
 
-export const { width: DEVICE_WIDTH, height: DEVICE_HEIGHT } = getDeviceInfo();
+export const { width: DEVICE_WIDTH, height: DEVICE_HEIGHT, screenShape, deviceSource } = getDeviceInfo();
 
 // ── Color Palette ──
 export const COLORS = {
@@ -61,6 +61,10 @@ export const GRID_ROW_GAP = px(10);
 export const GRID_CELL_W = (CONTENT_WIDTH - GRID_COL_GAP) / 2;
 export const GRID_CELL_H = px(76);
 const GRID_RADIUS = px(12);
+const GRID_LABEL_SIZE = px(24);
+const GRID_TIME_SIZE = px(32);
+const GRID_PERIOD_SIZE = px(16);
+const GRID_PERIOD_GAP = px(4);
 
 
 export function getHighlightedCellStyle(x, y) {
@@ -81,7 +85,7 @@ export function getPrayerLabelStyle(x, y, isActive) {
     w: GRID_CELL_W,
     h: GRID_CELL_H / 2,
     color: isActive ? COLORS.title : COLORS.subtitle,
-    text_size: px(24),
+    text_size: GRID_LABEL_SIZE,
     align_h: align.CENTER_H,
     align_v: align.CENTER_V,
     text_style: text_style.ELLIPSIS,
@@ -95,7 +99,7 @@ export function getPrayerTimeStyle(x, y, isActive, twelveHour) {
         w: twelveHour ? GRID_CELL_W * 0.70 : GRID_CELL_W,
         h: GRID_CELL_H / 2,
         color: isActive ? COLORS.nextTime : COLORS.subtitle,
-        text_size: px(32),
+        text_size: GRID_TIME_SIZE,
         align_h: twelveHour ? align.RIGHT : align.CENTER_H,
         align_v: align.CENTER_V,
         text_style: text_style.ELLIPSIS,
@@ -105,9 +109,9 @@ export function getPrayerTimeStyle(x, y, isActive, twelveHour) {
 export function getPrayerPeriodStyle(x, y, isActive) {
     return {
         ...getPrayerTimeStyle(x, y, isActive, true),
-        x: x + GRID_CELL_W * 0.70 + px(4),
-        w: GRID_CELL_W * 0.30 - px(4),
-        text_size: px(16),
+        x: x + GRID_CELL_W * 0.70 + GRID_PERIOD_GAP,
+        w: GRID_CELL_W * 0.30 - GRID_PERIOD_GAP,
+        text_size: GRID_PERIOD_SIZE,
         align_h: align.LEFT,
     };
 }

@@ -14,6 +14,7 @@ import {
 } from "zosLoader:./index.[pf].layout.js";
 
 const logger = Logger.getLogger("prayer-card");
+const FOCUS_REFRESH_DELAY_MS = 300;
 
 const PRAYER_ICONS = {
     Fajr: "image/ic_fajr_80px.png",
@@ -29,7 +30,7 @@ function openHome() {
 }
 
 AppWidget({
-    state: { fields: {} },
+    state: { fields: {}, refreshTimer: null },
 
     build() {
         setAppWidgetSize({ h: CARD_HEIGHT });
@@ -37,7 +38,23 @@ AppWidget({
     },
 
     onResume() {
-        this.refresh();
+        // Zepp retains the drawn card while paused. Let it scroll into view
+        // before reading storage, and skip that work if focus moves on.
+        if (this.state.refreshTimer !== null) return;
+        this.state.refreshTimer = setTimeout(() => {
+            this.state.refreshTimer = null;
+            this.refresh();
+        }, FOCUS_REFRESH_DELAY_MS);
+    },
+
+    onPause() {
+        this.cancelRefresh();
+    },
+
+    cancelRefresh() {
+        if (this.state.refreshTimer === null) return;
+        clearTimeout(this.state.refreshTimer);
+        this.state.refreshTimer = null;
     },
 
     refresh() {
@@ -102,6 +119,7 @@ AppWidget({
     },
 
     onDestroy() {
+        this.cancelRefresh();
         this.clearFields();
     },
 });

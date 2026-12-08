@@ -13,7 +13,7 @@ import {
 } from "@zos/page";
 import { Time } from "@zos/sensor";
 import { log as Logger } from "@zos/utils";
-import { getDeviceInfo, SCREEN_SHAPE_SQUARE } from "@zos/device";
+import { SCREEN_SHAPE_SQUARE } from "@zos/device";
 import { BasePage } from "@zeppos/zml/base-page";
 import { createGridTextPainter, drawRoundedCell } from "../../../utils/prayer-grid-canvas";
 import { createQiblaCompass } from "./qibla";
@@ -35,6 +35,8 @@ import { getPrayerCalculationSettings, applyPrayerCalculationSettings } from "..
 import {
   DEVICE_WIDTH,
   DEVICE_HEIGHT,
+  screenShape,
+  deviceSource,
   COLORS,
   CITY_TEXT_STYLE,
   CITY_BG_STYLE,
@@ -74,7 +76,6 @@ Page(
       renderedUI: null,
       // Page groups
       prayerContainer: null,
-      qiblaContainer: null,
       // Qibla compass module
       qibla: null,
       qiblaVisible: false,
@@ -91,7 +92,6 @@ Page(
       // Without this, AOD will dismiss the app back to the watch face.
       setPageBrightTime({ brightTime: 30000 });
 
-      const { screenShape, deviceSource } = getDeviceInfo();
       this.state.useCanvas = BALANCE_DEVICE_SOURCES.includes(deviceSource);
 
       // Hide system title bar on square watches to avoid overlay on app content.
@@ -109,13 +109,6 @@ Page(
         h: DEVICE_HEIGHT,
       });
 
-      // Reserve the second swiper pane. Its widgets are created on first entry.
-      this.state.qiblaContainer = createWidget(widget.GROUP, {
-        x: 0,
-        y: DEVICE_HEIGHT,
-        w: DEVICE_WIDTH,
-        h: DEVICE_HEIGHT,
-      });
       createWidget(widget.PAGE_SCROLLBAR);
 
       this.restorePrayerTimes();
@@ -174,7 +167,12 @@ Page(
 
     updateQibla() {
       if (!this.state.qiblaVisible) return;
-      if (!this.state.qibla) this.state.qibla = createQiblaCompass(this.state.qiblaContainer);
+      if (!this.state.qibla) {
+        const container = createWidget(widget.GROUP, {
+          x: 0, y: DEVICE_HEIGHT, w: DEVICE_WIDTH, h: DEVICE_HEIGHT,
+        });
+        this.state.qibla = createQiblaCompass(container);
+      }
       this.state.qibla.build(this.state.location);
       this.state.qibla.startCompass();
     },
@@ -497,7 +495,6 @@ Page(
       }
       this.state.qiblaVisible = false;
       this.state.prayerContainer = null;
-      this.state.qiblaContainer = null;
       // The router owns the outgoing widget tree until the transition finishes.
       this.state.loadingWidget = null;
       this.state.uiWidgets = [];

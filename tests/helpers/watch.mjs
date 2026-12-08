@@ -362,6 +362,7 @@ export async function createWatch({ shape = 'r', deviceSource = shape === 'r' ? 
         openSettings: () => open(SETTINGS), openHome: () => open(HOME),
         openSecondaryWidget: () => open('secondary-widget/gt/index'), openShortcutCard: () => open('app-widget/gt/index'),
         resumeWidget() { current.page.onResume(); },
+        pauseWidget() { current.page.onPause(); },
         async tapSettingsIcon() {
             const icon = current.widgets.find(w => w.src === 'image/ic_QA_40px.png');
             assert.ok(icon, 'Settings icon is visible on Home');
